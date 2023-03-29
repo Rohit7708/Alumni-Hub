@@ -45,12 +45,12 @@
                     class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
               <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-              <li class="nav-item"><a href="{% url 'f_company' uid %}"" class="nav-link text-white p-2 mb-2"><i
+              <li class="nav-item"><a href="{% url 'f_company' uid %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-                    <li class="nav-item"><a href="{% url 'category' uid %}" class="nav-link text-white p-2 mb-2"><i 
+                    <li class="nav-item"><a href="{% url 'add_questions' uid %}" class="nav-link text-white p-2 mb-2"><i 
                       class="fas fa-user text-light fa-lg mr-3"></i>Quizz</a></li>
-              <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
-                    class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+              <li class="nav-item"><a href="{% url 'f_update_profile' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
               
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>
@@ -109,113 +109,105 @@
     <div class="row mb-8">
       <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
         <div class="row">
-            <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
-                <br>
-                <br>
-                <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
-                    <ol class="breadcrumb mb-0">
-                        <a href="{% url 'student_detail' uid %}" class="btn btn-primary">Back</a>
-                    </ol>
-                </nav>
-            </div>
+          <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
+            <br>
+            <br>
+            <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
+              <ol class="breadcrumb mb-0">
+                <a href="{% url 'student_detail' uid %}" class="btn btn-primary">Back</a>
+              </ol>
+            </nav>
+          </div>
         </div>
 
         <div class="row">
-            <div class="col-lg-4">
-                <div class="card mb-4">
-                    <div class="card-body text-center">
-                        <img src="https://mdbcdn.b-cdn.net/img/Photos/new-templates/bootstrap-chat/ava3.webp"
-                            alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
-                        <h5 class="my-3"></h5>
-                        <p class="text-muted mb-1">{{roll}}</p>
-                        <p class="text-muted mb-4">{{firstname}} {{lastname}}</p>
-                        <p class="text-muted mb-4">  </p>
-                        <div class="d-flex justify-content-center mb-2">
-                        
-                        </div>
-                    </div>
+          <div class="col-lg-4">
+            <div class="card mb-4">
+              <div class="card-body text-center">
+                <img src="{{img.image.url}}" alt="None"
+                  class="rounded-circle img-fluid" style="width: 150px;">
+                <h5 class="my-3"></h5>
+                <p class="text-muted mb-1"><b>{{roll}}</b></p>
+                <p class="text-muted mb-4"><b>{{firstname}} {{lastname}}</b></p>
+                <p class="text-muted mb-4"> </p>
+                <div class="d-flex justify-content-center mb-2">
+
                 </div>
-                
+              </div>
             </div>
-            <div class="col-lg-8">
-                <div class="card mb-4">
-                    <div class="card-body">
-                        <div class="row">
-                            
-                            <div class="col-sm-3">
-                                <p class="mb-0">First Name</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{firstname}}</p>
-                            </div>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Last Name</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{lastname}}</p>
-                            </div>
-                            </div>
-                            <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Official Email</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{oemail}}</p>
-                            </div>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Personal Email</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{pemail}}</p>
-                            </div>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Phone</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{phone}}</p>
-                            </div>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Batch</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{batch}}</p>
-                            </div>
-                        </div>
-                        <hr>
-                        <div class="row">
-                            <div class="col-sm-3">
-                                <p class="mb-0">Working at</p>
-                            </div>
-                            <div class="col-sm-9">
-                                <p class="text-muted mb-0">{{workingat}}</p>
-                            </div>
-                        </div>
-                        
 
+          </div>
+          <div class="col-lg-8">
+            <div class="card mb-4">
+              <div class="card-body">
+                <div class="row">
 
-                    </div>
-                    
+                  <div class="col-sm-3">
+                    <p class="mb-0">Working At</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0"></p>
+                  </div>
                 </div>
-            </div>
-        </div></div></div>
-    </div>
-    </div>
-    </div>
-</section>
+                <hr>
+                <div class="row">
+                  <div class="col-sm-3">
+                    <p class="mb-0">Designation</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0"></p>
+                  </div>
+                </div>
+                <hr>
+                <div class="row">
+                  <div class="col-sm-3">
+                    <p class="mb-0">Batch</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0">{{batch}}</p>
+                  </div>
+                </div>
+              <hr>
+                <div class="row">
+                  <div class="col-sm-3">
+                    <p class="mb-0">Official Email</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0">{{oemail}}</p>
+                  </div>
+                </div>
+                <hr>
+                <center><h3><u>Personal Information</u></h3></center>
+                <div class="row">
+                  <div class="col-sm-3">
+                    <p class="mb-0">Personal Email</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0">{{pemail}}</p>
+                  </div>
+                </div>
+                <hr>
+                <div class="row">
+                  <div class="col-sm-3">
+                    <p class="mb-0">Phone</p>
+                  </div>
+                  <div class="col-sm-9">
+                    <p class="text-muted mb-0"></p>
+                  </div>
+                </div>
+                <hr>
 
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  </div>
+  </section>
     <!------Pagination--->
 
     <!------End of Footer--->

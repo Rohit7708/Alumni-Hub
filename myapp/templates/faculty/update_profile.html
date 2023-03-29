@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <link rel="title icon" href="images/title-img.png">
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/css/bootstrap.min.css"
+    integrity="sha384-MCw98/SFnGE8fJT3GXwEOngsV7Zt27NXFoaoApmYm81iuXoPkFOJwJ8ERdknLPMO" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.2.0/css/all.css"
+    integrity="sha384-hWVjflwFxL6sNzntih27bfxkr27PmbbK/iSvJ+a4+0owXq79v+lsFkW54bOGbiDQ" crossorigin="anonymous">
+  <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <title></title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <script>
+
+    var sessionTimeout = 20000  // 20 seconds in milliseconds
+    var lastActivity = new Date().getTime();
+    console.log(lastActivity)
+
+
+    // Check for inactivity every second
+    var interval = setInterval(function () {
+      var currentTime = new Date().getTime();
+      console.log(currentTime)
+      var elapsedTime = currentTime - lastActivity;
+      console.log(elapsedTime)
+      if (elapsedTime > sessionTimeout) {
+        alert("Your session has expired. Please log in again.")
+        window.location.href = "/logout"; // Redirect to the logout URL
+      }
+    }, 1000);
+
+    // Update last activity timestamp on user interaction
+    $(document).on('mousemove click scroll keydown', function () {
+      lastActivity = new Date().getTime();
+    });
+
+    // Handle window unload event to store last activity timestamp
+    window.onbeforeunload = function () {
+      var lastloggedin = new Date().getTime();
+      window.location.href = "/logout";
+      fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
+      clearInterval(interval)
+      return "are u sure";
+
+    };
+    window.addEventListener("unload", () => {
+      alert("CLOSING WINDOW");
+
+
+      // Make a POST request to the logout view using AJAX
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/faculty_logout/");
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
+      xhr.onload = () => {
+        // Handle the response from the server
+        if (xhr.status === 200) {
+          // Redirect the user to the login page
+          window.location.href = "/faculty_logout/";
+        } else {
+          console.error("Logout failed:", xhr.statusText);
+        }
+      };
+      xhr.send(JSON.stringify({}));
+    });
+  </script>
+</head>
+
+<body>
+  <!------Navbar---------->
+  <nav class="navbar navbar-expand-md navbar-light">
+    <button class="navbar-toggler ml-auto mb-2 bg-light" type="button" data-toggle="collapse" data-target="#myNavbar">
+      <span class="navbar-toggler-icon"></span>
+
+    </button>
+    <div class="collapse navbar-collapse" id="myNavbar">
+      <div class="container-fluid">
+        <div class="row">
+
+          <!------Sidebar---------->
+          <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
+            <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
+            <div class="bottom-border pb-3">
+              {% if img.image.url %}
+                <img src="{{img.image.url}}" width="50"
+                class="rounded-circle mr-3">
+                    {% else %}
+                    <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                    class="rounded-circle mr-3">
+                    {% endif %}
+              <a href="#" class="text-white">{{name}}</a>
+            </div>
+            <ul class="navbar-nav flex-column mt-4">
+              <li class="nav-item"><a href="{% url 'faculty_mainpage' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
+              <li class="nav-item"><a href="{% url 'student_detail' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Students / Alumni Record</a></li>
+              <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
+              <li class="nav-item"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
+              <li class="nav-item"><a href="{% url 'f_company' uid %}" class=" nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
+              <li class="nav-item"><a href="{% url 'add_questions' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Quizz</a></li>
+              <li class="nav-item"><a href="{% url 'f_update_profile' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
+
+              <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
+            </ul>
+          </div>
+          <!------End of Sidebar--->
+
+          <!------Top nav---------->
+          <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
+            <div class="row align-items-center">
+              <div class="col-md-4">
+                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+              </div>
+              <div class="col-md-5">
+
+
+              </div>
+              <div class="col-md-3">
+                <ul class="navbar-nav">
+                  <li class="nav-item ml-md-auto"><a href="#" class="nav-link" data-toggle="modal"
+                      data-target="#sign-out"><i class="fas fa-sign-out-alt text-danger fa-lg"></i></a></li>
+                </ul>
+              </div>
+            </div>
+            <div>
+            </div>
+          </div>
+          <!------End of Top Nav--->
+        </div>
+  </nav>
+  <!------End of Navbar--->
+
+  <!------Modal--->
+  <div class="modal fade" id="sign-out">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h4 class="modal-title">Wat to sign out?</h4>
+          <button type="button" class="close" data-dismiss="modal">&times;
+
+          </button>
+        </div>
+        <div class="modal-body">
+          Log out
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
+          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!------End of Modal--->
+
+  <!------Cards--->
+  <style>
+
+  </style>
+
+  <section>
+    <div class="detail">
+      <div class="container-fluid">
+        <div class="row mb-8">
+          <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
+            <div class="row">
+              <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
+                <br>
+                <br>
+                <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
+                  <ol class="breadcrumb mb-0">
+
+                    <button type="button" class="btn btn-primary back">Back</button>
+                  </ol>
+                </nav>
+              </div>
+            </div>
+            <form action="" method="POST" enctype="multipart/form-data">
+              {% csrf_token %}
+              <div class="row">
+                <div class="col-lg-4">
+                  <div class="card mb-4">
+                    <div class="card-body text-center">
+                      {% if img.image.url %}
+                      <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                      {% else %}
+                      <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                        style="width: 150px;">
+                      {% endif %}
+                      <form action="" method="POST">
+                      <input type="file" name="userimage" id="fileToUpload">
+                      <h5 class="my-3"></h5>
+                      <p class="text-muted mb-1"><b>Username <input type="text" value="{{details.username}}" name="username"
+                            id=""></b></p>
+
+                      <p class="text-muted mb-4"> </p>
+                      <div class="d-flex justify-content-center mb-2">
+
+                      </div>
+                    </div>
+                  </div>
+
+                </div>
+                <div class="col-lg-8">
+                  <div class="card mb-4">
+                    <div class="card-body">
+                      <div class="row">
+
+                        <div class="col-sm-3">
+                          <p class="mb-0">Working At</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.workingat}}" name="workingat"
+                              id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Designation</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.designation}}"
+                              name="designation" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Department</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.email}}" name="email" id="">
+                          </p>
+                        </div>
+                      </div>
+                      <hr>
+                      <input type="submit" name="" class="btn btn-success" id="">
+                    </div>
+                  </form>
+                  </div>
+                </div>
+              </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
+    </form>
+    <div class="edit">
+      <div class="container-fluid">
+        <div class="row mb-8">
+          <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
+            <div class="row">
+              <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
+                <br>
+                <br>
+                <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
+                  <ol class="breadcrumb mb-0">
+
+                    <button type="button" class="btn btn-primary edit_btn">Edit</button>
+                  </ol>
+                </nav>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="col-lg-4">
+                <div class="card mb-4">
+                  <div class="card-body text-center">
+                    {% if img.image.url %}
+                    <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                    {% else %}
+                    <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                      style="width: 150px;">
+                    {% endif %}
+                    <h5 class="my-3">{{details.username}}</h5>
+                  
+                  <p class="text-muted mb-1"><b></b></p>
+                  <p class="text-muted mb-4"><b></b></p>
+                  <p class="text-muted mb-4"> </p>
+                  <div class="d-flex justify-content-center mb-2">
+
+                  </div>
+                </div>
+              </div>
+
+            </div>
+            <div class="col-lg-8">
+              <div class="card mb-4">
+                <div class="card-body">
+                  <div class="row">
+
+                    <div class="col-sm-3">
+                      <p class="mb-0">Working At</p>
+                    </div>
+                    <div class="col-sm-9">
+                      <p class="text-muted mb-0">{{details.workingat}}</p>
+                    </div>
+                  </div>
+                  <hr>
+                  <div class="row">
+                    <div class="col-sm-3">
+                      <p class="mb-0">Designation</p>
+                    </div>
+                    <div class="col-sm-9">
+                      <p class="text-muted mb-0">{{details.designation}}</p>
+                    </div>
+                  </div>
+                  <hr>
+                  <div class="row">
+                    <div class="col-sm-3">
+                      <p class="mb-0">Email</p>
+                    </div>
+                    <div class="col-sm-9">
+                      <p class="text-muted mb-0">{{details.email}}</p>
+                    </div>
+                  </div>
+                  <hr>
+
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
+    </div>
+
+  </section>
+
+
+  <!------Pagination--->
+
+  <!------End of Footer--->
+
+  <script>
+    const details = document.querySelector('.detail')
+    const edit = document.querySelector('.edit')
+    const edit_btn = document.querySelector('.edit_btn')
+    const back = document.querySelector('.back')
+    window.onload = () => {
+      details.style.display = 'none'
+      edit.style.display = 'block'
+    }
+    edit_btn.addEventListener('click', () => {
+      details.style.display = 'block'
+      edit.style.display = 'none'
+
+    })
+    back.addEventListener('click', () => {
+      details.style.display = 'none'
+      edit.style.display = 'block'
+
+    })
+  </script>
+
+
+
+  <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js"
+    integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo"
+    crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"
+    integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49"
+    crossorigin="anonymous"></script>
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/js/bootstrap.min.js"
+    integrity="sha384-ChfqqxuZUCnJSK3+MXmPNIyE6ZbWh2IMqE241rYiqJxyMiZ6OW/JmZQ5stwEULTy"
+    crossorigin="anonymous"></script>
+  <script src="script.js"></script>
+</body>
+<style>
+  body {
+    font-family: 'Montserrat', sans-serif;
+    /* background-color: rgb(255, 255, 255); */
+  }
+
+  /* Navbar */
+  .sidebar {
+    height: 100vh;
+    background: linear-gradient(rgba(0, 0, 0, .7), rgba(0, 0, 0, .9)), url(images/img1.jpeg);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+    /* box-shadow: 5px 7px 25px #999; */
+  }
+
+  .bottom-border {
+    border-bottom: 1px groove #eee;
+  }
+
+  .sidebar-link:hover {
+    background-color: #444;
+    border-radius: 5px;
+  }
+
+  .sidebar-link {
+    transition: all .4s;
+  }
+
+  .current {
+    background-color: #f44336;
+    border-radius: 7px;
+    box-shadow: 2px 5px 10px #111;
+    transition: all .3s;
+  }
+
+  .current:hover {
+    background-color: #f66436;
+    border-radius: 7px;
+    box-shadow: 2px 5px 20px #111;
+    transform: translate(-1px);
+  }
+
+  .search-input {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    border-bottom: 2px solid #999;
+    transition: all 0.4s;
+  }
+
+  .search-input:focus {
+    background: transparent;
+    box-shadow: none;
+    border-bottom: 2px solid #dc3545;
+  }
+
+  .search-button {
+    border-radius: 50%;
+    padding: 10px 16px;
+    transition: all .4s;
+  }
+
+  .search-button:hover {
+    background-color: #eee;
+    transform: translate(-1px);
+  }
+
+  .icon-parent {
+    position: relative;
+  }
+
+  .icon-bullet ::after {
+    content: "";
+    position: absolute;
+    top: 7px;
+    left: 15px;
+    height: 12px;
+    width: 12px;
+    background-color: #f44336;
+    border-radius: 50%;
+  }
+
+  @media(max-width: 768px) {
+    .sidebar {
+      position: static;
+      height: auto;
+    }
+
+    .top-navbar {
+      position: static;
+    }
+  }
+
+  /* End of Navbar */
+
+  /* Cards */
+  .card-common {
+    box-shadow: 1px 2px 5px #999;
+    transition: all .4s;
+  }
+
+  .card-common:hover {
+    box-shadow: 2px 3px 15px #999;
+    transform: translateY(-1px);
+
+  }
+
+  /* End of Cards */
+
+  /* Task-list */
+  .task-border {
+    border-left: 3px solid #f66346
+  }
+
+  /* End of Task-list */
+</style>
+<script>
+  $(document).ready(function () {
+    $('[data-toggle="tooltip"]').tooltip();
+  });
+</script>
+
+
+</html>

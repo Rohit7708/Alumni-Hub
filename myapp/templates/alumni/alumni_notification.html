@@ -30,32 +30,34 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="http://res.cloudinary.com/dfqddpjfl/image/upload/v1494008772/woman1_nr8qgi.jpg" width="50"
-                class="rounded-circle mr-3">
-              <a href="#" class="text-white">Ann Smith</a>
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50"
+              class="rounded-circle mr-3">
+                  {% else %}
+                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                  class="rounded-circle mr-3">
+                  {% endif %}
+              <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
-              <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
-          <li class="nav-item"><a href="{% url 'students_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Students List</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_notification' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
-          <li class="nav-item"><a href="{% url 'job_post' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
-          <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-          <li class="nav-item"><a href="{% url 'a_company_submit' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-                <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
-                  class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_profileset' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Create Profile</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
-
-              <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
-            </ul>
+              <li class="nav-item"><a href="{% url 'alumni_mainpage' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
+            <li class="nav-item"><a href="{% url 'students_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-user text-light fa-lg mr-3"></i>Students List</a></li>
+            <li class="nav-item"><a href="{% url 'alumni_notification' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
+            <li class="nav-item"><a href="{% url 'job_post' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
+            <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
+            <li class="nav-item"><a href="{% url 'a_interview_exp' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
+                  <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
+                    class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
+            
+            <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}" class="nav-link text-white p-2 mb-2"><i
+              class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>" class="nav-link text-white p-2 mb-2"><i
+                  class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
           </div>
           <!------End of Sidebar--->
 
@@ -136,6 +138,7 @@
                   <div class="card-body">
                     <div class="d-flex justify-content-between">
                       <i class="fas fa-calendar fa-3x text-success"></i>
+                      <div class="badge green">{{fl_not_count}}</div>
                       <div class="text-right text-secondary">
                         <h6>Faculty Notifications</h6>
                         <h3></h3>
@@ -153,6 +156,7 @@
                   <div class="card-body">
                     <div class="d-flex justify-content-between">
                       <i class="fas fa-calendar fa-3x text-success"></i>
+                      <div class="badge green">{{al_not_count}}</div>
                       <div class="text-right text-secondary">
                         <h6>Alumni Notifications</h6>
                         <h3></h3>
@@ -170,6 +174,7 @@
                   <div class="card-body">
                     <div class="d-flex justify-content-between">
                       <i class="fas fa-calendar fa-3x text-info"></i>
+                      <div class="badge green">{{st_not_count}}</div>
                       <div class="text-right text-secondary">
                         <h6>Students Notification</h6>
                         <h3></h3>
@@ -217,7 +222,7 @@
                       <center>
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
-                      <a href="{% url 'st_notification_detail' session_id i.title i.startdate i.enddate i.description %}"
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}"
                         class="btn btn-primary">View more</a>
                     </div>
                   </div>
@@ -250,7 +255,7 @@
                       <center>
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
-                      <a href="{% url 'st_notification_detail' session_id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -283,7 +288,7 @@
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
                       <!-- <p class="card-text">With supporting text below as a natural lead-in to additional content.</p> -->
-                      <a href="{% url 'st_notification_detail' session_id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -316,7 +321,7 @@
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
                       <!-- <p class="card-text">With supporting text below as a natural lead-in to additional content.</p> -->
-                      <a href="{% url 'st_notification_detail' session_id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -397,6 +402,29 @@
     <script src="script.js"></script>
 </body>
 <style>
+  
+  .green {
+  background: #26b960;
+}
+  .badge {
+  position: absolute;
+  top: -16px;
+  right: -18px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 1px 10px 0 10px;
+  border: 3px solid #f4fdff;
+  border-radius: 500px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  text-align: center;
+  z-index: 1;
+  transition: transform 0.15s, background-color 0.5s;
+}
   body {
     font-family: 'Montserrat', sans-serif;
     background-color: #eee;

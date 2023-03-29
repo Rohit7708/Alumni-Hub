@@ -22,7 +22,7 @@
 
   <script>
     
-    var sessionTimeout = 20000 // 20 seconds in milliseconds
+    var sessionTimeout = 600000 // 20 seconds in milliseconds
     var lastActivity = new Date().getTime();
     console.log(lastActivity)
 
@@ -91,7 +91,7 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="http://res.cloudinary.com/dfqddpjfl/image/upload/v1494008772/woman1_nr8qgi.jpg" width="50"
+              <img src="{{img.image.url}}" width="50"
                 class="rounded-circle mr-3">
               <a href="#" class="text-white">{{name}}</a>
             </div>
@@ -207,14 +207,48 @@
                       <div class="col-md-6">
                         <div class="form-group">
                           <label for="form_lastname">Company Name *</label>
-                          <input id="form_lastname" type="text" name="company_name" class="form-control"
-                            placeholder="Please enter company name *" required="required"
-                            data-error="Lastname is required.">
+                          <select name="company" class="form-control form-control-sm" id="">
+                            <option value="">--------------</option>
+                            <option value="ACCENTURE">ACCENTURE</option>
+                            <option value="Caterpillar India, Chennai">Caterpillar India, Chennai</option>
+                            <option value="CITI INDIA, Mumbai">CITI INDIA, Mumbai</option>
+                            <option value="Citi India, Mumbai">Citi India, Mumbai</option>
+                            <option value="Cisco">Cisco</option>
+                            <option value="Computer Vision Technology">Computer Vision Technology</option>
+                            <option value="ConstructN">ConstructN</option>
+                            <option value="Deloitte">Deloitte</option>
+                            <option value="Ford">Ford</option>
+                            <option value="IBM">IBM</option>
+                            <option value="Infibeam Avenues Bangalore">Infibeam Avenues Bangalore</option>
+                            <option value="Incture Technologies,Bangalore.">Incture Technologies,Bangalore.</option>
+                            <option value="Incture Technologies, Bangalore">Incture Technologies, Bangalore</option>
+                            <option value="Intellifer System">Intellifer System</option>
+                            <option value="Jungroo">Jungroo</option>
+                            <option value="LatentView Analytics">LatentView Analytics</option>
+                            <option value="LTI Mindtree">LTI Mindtree</option>
+                            <option value="Morgan Staley">Morgan Staley</option>
+                            <option value="Mobicip">Mobicip</option>
+                            <option value="PSG Software Technologies">PSG Software Technologies</option>
+                            <option value="SeyGen">SeyGen</option>
+                            <option value="Societe Generale">Societe Generale</option>
+                            <option value="Softworth Solutions">Softworth Solutions</option>
+                            <option value="VISA">VISA</option>
+                            <option value="ZF-WABCO">ZF-WABCO</option>
+                            <option value="zoho">zoho</option>
+        
+        
+                          </select>
                         </div>
                       </div>
                     </div>
                     <div class="row">
                       <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="form_email">If others</label>
+                          <input id="form_email" type="text" name="company_name" class="form-control"
+                            placeholder="Company Name" data-error="Valid email is required.">
+
+                        </div>
                         <div class="form-group">
                           <label for="form_email">No of Rounds</label>
                           <input id="form_email" type="number" name="rounds" class="form-control"

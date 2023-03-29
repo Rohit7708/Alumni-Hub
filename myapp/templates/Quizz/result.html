@@ -72,7 +72,7 @@ and main content of the page -->
         <tbody>
             {% for row in result %}
             <tr>
-                <td>{{ forloop.counter }}</td>
+                <td>{{forloop.counter}}</td>
                 <td>{{row.question}}</td>
                 <td>{{row.question.right_opt}}</td>
                 {% if row.question.right_opt == row.right_answer %}

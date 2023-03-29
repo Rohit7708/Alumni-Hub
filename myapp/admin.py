@@ -9,7 +9,7 @@ admin.site.register(Message)
 admin.site.register(Category)
 
 class QuizQuestionAdmin(admin.ModelAdmin):
-    list_display=['question','level']
+    list_display=['question']
     
 admin.site.register(QuizQuestion,QuizQuestionAdmin)
 
@@ -22,5 +22,7 @@ admin.site.register(UserCategoryAttempts)
 
 
 admin.site.register(UserImage)
+
+admin.site.register(notification_upload)
 
 

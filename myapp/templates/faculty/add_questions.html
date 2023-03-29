@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alumni_Quiz</title>
+  <!-- import bootstrap cdn-->
+  <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css"
+    integrity="sha384-JcKb8q3iqJ61gNV9KGb8thSsNjpSL0n8PARn9HuZOnIxN0hoP+VmmDGMN5t9UJ0Z" crossorigin="anonymous">
+  <!-- import jquery cdn -->
+  <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"
+    integrity="sha384-DfXdz2htPH0lsSSs5nCTpuj/zy4C+OGpamoFVy38MVBnE+IbbVYUew+OrCXaRkfj" crossorigin="anonymous">
+    </script>
+  <!-- import popper.js cdn -->
+  <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"
+    integrity="sha384-9/reFTGAW83EW2RDu2S0VKaIzap3H66lZH81PoYlFhbGU+6BZp6G7niu735Sk7lN" crossorigin="anonymous">
+    </script>
+  <!-- import javascript cdn -->
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"
+    integrity="sha384-B4gt1jrGC7Jh4AgTPSdUtOBvfO8shuf57BaghqFfPlYxofvL8/KUEfYiJOMMV+rV" crossorigin="anonymous">
+    </script>
+</head>
+<style>
+
+
+
+</style>
+<script>
+
+  var sessionTimeout = 60000000
+  var lastActivity = new Date().getTime();
+  console.log(lastActivity)
+
+
+  // Check for inactivity every second
+  var interval = setInterval(function () {
+    var currentTime = new Date().getTime();
+    console.log(currentTime)
+    var elapsedTime = currentTime - lastActivity;
+    console.log(elapsedTime)
+    if (elapsedTime > sessionTimeout) {
+      alert("Your session has expired. Please log in again.")
+      window.location.href = "/logout"; // Redirect to the logout URL
+    }
+  }, 1000);
+
+  // Update last activity timestamp on user interaction
+  $(document).on('mousemove click scroll keydown', function () {
+    lastActivity = new Date().getTime();
+  });
+
+  // Handle window unload event to store last activity timestamp
+  window.onbeforeunload = function () {
+    var lastloggedin = new Date().getTime();
+    window.location.href = "/logout";
+    fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
+    clearInterval(interval)
+    return "are u sure";
+
+  };
+  window.addEventListener("unload", () => {
+    alert("CLOSING WINDOW");
+    localStorage.setItem('time', new Date().getTime());
+
+    // Make a POST request to the logout view using AJAX
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/logout/");
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
+    xhr.onload = () => {
+      // Handle the response from the server
+      if (xhr.status === 200) {
+        // Redirect the user to the login page
+        window.location.href = "/login/";
+      } else {
+        console.error("Logout failed:", xhr.statusText);
+      }
+    };
+    xhr.send(JSON.stringify({}));
+  });
+</script>
+
+
+<body>
+  <!-- top navbar -->
+  <nav class="navbar navbar-expand-md navbar-light"></nav>
+  <div class=" col-xl-12 col-lg-9 col-md-8 bg-dark fixed-top py-2 top-navbar">
+    <div class="row align-items-center">
+      <div class="col-md-4">
+        <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+      </div>
+      <div class="col-md-5">
+
+
+      </div>
+      <div class="col-md-3">
+        <ul class="navbar-nav">
+          <li class="nav-item ml-md-auto"><a href="#" class="nav-link" data-toggle="modal" data-target="#sign-out"><i
+                class="fas fa-sign-out-alt text-danger fa-lg"></i></a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <!-- This container contains the sidebar
+and main content of the page -->
+  <!-- h-100 takes the full height of the body-->
+
+
+  <!-- MAIN -->
+  <br>
+  <br>
+
+  <div style="background-color: azure;">
+    <button class="btn btn-primary postquiz">POST YOUR QUIZ</button>
+    <button class="btn btn-primary allquiz">VIEW ALL QUIZ</button>
+    <a href="" class=" btn btn-danger float-right">Exit</a>
+  </div>
+
+
+  </div>
+
+  <div class="container">
+
+
+
+
+    <div class="post_questions">
+      <div class="container mt-5">
+        <div class="row justify-content-center">
+          <div class="col-md-8">
+            <div class="card bg-light">
+              <div class="card-header">
+                <center>POST QUESTIONS</center>
+              </div>
+              <div class="card-body">
+                <form method="post" action="" enctype="multipart/form-data">
+                  {% csrf_token %}
+                  <div class="form-group">
+                    <label for="">Category</label>
+                    <input type="text" class="form-control" name="category" id=""><br>
+                    <label for="">Upload any image related to the category</label>
+                    <input type="file" name="image" id="">
+                  </div>
+                  <hr>
+                  <h3>Quiz Questions:</h3>
+                  {% for i in "012"|make_list %}
+                  <div class="form-group">
+                    <h4>Question {{ forloop.counter }}:</h4>
+                    <label for="question{{ i }}">Question:</label>
+                    <textarea class="form-control" name="question{{ i }}" id="question{{ i }}"></textarea>
+                    <br>
+                    <label for="opt1{{ i }}">Option 1:</label>
+                    <input type="text" class="form-control" name="opt1{{ i }}" id="opt1{{ i }}">
+                    <br>
+                    <label for="opt2{{ i }}">Option 2:</label>
+                    <input type="text" class="form-control" name="opt2{{ i }}" id="opt2{{ i }}">
+                    <br>
+                    <label for="opt3{{ i }}">Option 3:</label>
+                    <input type="text" class="form-control" name="opt3{{ i }}" id="opt3{{ i }}">
+                    <br>
+                    <label for="opt4{{ i }}">Option 4:</label>
+                    <input type="text" class="form-control" name="opt4{{ i }}" id="opt4{{ i }}">
+                    <br>
+                    <label for="right_opt{{ i }}">Right Option:</label>
+                    <input type="text" class="form-control" name="right_opt{{ i }}" id="right_opt{{ i }}">
+                    <br>
+                  </div>
+                  {% endfor %}
+                  <button type="submit" class="btn btn-primary">Submit</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="categories">
+    <h3 class="my-4"> All categories</h3>
+    
+      <div class="row">
+        {% for category in categories %}
+        <div class="col-md-4">
+          <div class="card">
+            {% if category.image.url %}
+            <center><img class="card-img-top"
+                src="{{ category.image.url }}"
+                style="height: 250px; width: 250px;" alt="Card image cap"></center>
+            {% endif %}
+            <div class="card-body">
+              <h5 class="card-title">{{category.title}}</h5>
+              <a href="{% url 'view_questions' category.id uid %}" class="btn btn-primary">Open</a>
+              <a href="{% url 'view_result' category.id uid %}" class="btn btn-warning">View Result</a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    
+    
+    </div>
+  </div>
+
+  <style>
+    .card {
+      border: 1px solid #ccc;
+    }
+
+    .card-header {
+      background-color: #001242;
+      color: #fff;
+    }
+
+    .form-group label {
+      font-weight: bold;
+    }
+
+    .form-group input[type="text"],
+    .form-group textarea {
+      width: 100%;
+    }
+
+    .btn-primary {
+      background-color: #007bff;
+      border-color: #007bff;
+    }
+
+    .btn-primary:hover {
+      background-color: #0069d9;
+      border-color: #0062cc;
+    }
+
+    .bg-light {
+      background-color: #f8f9fa;
+    }
+  </style>
+  <script>
+    const post_quiz=document.querySelector('.postquiz')
+    const all_quiz=document.querySelector('.allquiz')
+    const post_questions=document.querySelector('.post_questions')
+    const categories=document.querySelector('.categories')
+    
+    window.onload=()=>{
+      categories.style.display='block'
+      post_questions.style.display='none'
+    }
+    post_quiz.addEventListener('click',()=>{
+      post_questions.style.display='block'
+      categories.style.display='none'
+    })
+    all_quiz.addEventListener('click',()=>{
+      post_questions.style.display='none'
+      categories.style.display='block'
+    })
+  </script>
+
+</html>

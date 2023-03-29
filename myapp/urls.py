@@ -2,6 +2,8 @@ from .import views
 from django.urls import path,include
 from django.conf.urls.static import static
 from django.conf import settings
+from django.contrib import admin
+from django.contrib.auth import views as auth_views
 
 
 
@@ -24,7 +26,7 @@ urlpatterns = [
     path('update_profile/<session_id>/',views.update_profile,name="update_profile"),
     path('alumni_list/<session_id>/',views.alumnilist,name="alumni_list"),
     path('students_list/<session_id>/',views.students_list,name="students_list"),
-    path('alumni_detailcard/<session_id>/',views.alumni_detailcard,name="alumni_detailcard"),
+    path('alumni_detailcard/<session_id>/<roll>/<firstname>/<lastname>/<batch>/<oemail>/<pemail>/<phone>/',views.alumni_detailcard,name="alumni_detailcard"),
     path('notification_history/<session_id>/',views.notification_history,name="notification_history"),
     path('alumni_notification/<session_id>/',views.alumni_notification,name="alumni_notification"),
     path('job_post/<session_id>/',views.job_post,name="job_post"),
@@ -44,12 +46,17 @@ urlpatterns = [
     path('company_submit/<session_id>/',views.company_submit,name="company_submit"),
     path('a_interview_exp/<session_id>/',views.a_interview_experience,name="a_interview_exp"),
     path('a_company_submit/<session_id>/',views.a_company_submit,name="a_company_submit"),
+    path('add_questions/<uid>/',views.add_questions,name="add_questions"),
+    path('view_questions/<cat_id>/<uid>',views.view_questions,name="view_questions"),
+    path('view_result/<cat_id>/<uid>',views.view_result,name="view_result"),
+    path('view_answer/<category_id>/<roll>/',views.view_answers,name="view_answers"),
     
     #faculty
     path('faculty_signin/',views.faculty_signIn,name="faculty_signIn"),
     path('faculty_signUp/',views.faculty_signUp,name="faculty_signUp"),
     path('faculty_login/',views.faculty_login,name="faculty_login"),
     path('faculty_signup/',views.faculty_signup,name="faculty_signup"),
+    path('faculty_logout',views.f_logout,name="faculty_logout"),
     path('faculty_mainpage/<uid>/',views.faculty_mainpage,name="faculty_mainpage"),
     path('student_details/<uid>/',views.student_details,name="student_detail"),
     path('u_detail_card/<uid>/<roll>/<firstname>/<lastname>/<batch>/<oemail>/<pemail>/<phone>/',views.user_detail_card,name="u_detail_card"),
@@ -57,7 +64,8 @@ urlpatterns = [
     path('notification_detail/<uid>/<id>/<title>/<startdate>/<enddate>/<description>/',views.notification_details,name="notification_detail"),
     path('f_jobs/<uid>/',views.f_jobs,name="f_jobs"),
     path('f_job_details/<uid>/<profile>/<rounds>/<description>/<interview_date>/<attachment>/',views.f_job_details,name="f_job_details"),
-    path('f_company/<session_id>/',views.f_company,name="f_company"),
+    path('f_company/<uid>/',views.f_company,name="f_company"),
+    path('f_update_profile/<uid>/',views.f_update_profile,name="f_update_profile"),
 
 
 

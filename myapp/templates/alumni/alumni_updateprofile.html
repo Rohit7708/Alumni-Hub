@@ -32,8 +32,13 @@
                         <a href="#"
                             class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
                         <div class="bottom-border pb-3">
-                            <img src="http://res.cloudinary.com/dfqddpjfl/image/upload/v1494008772/woman1_nr8qgi.jpg"
-                                width="50" class="rounded-circle mr-3">
+                          {% if img.image.url %}
+                          <img src="{{img.image.url}}" width="50"
+                          class="rounded-circle mr-3">
+                              {% else %}
+                              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                              class="rounded-circle mr-3">
+                              {% endif %}
                             <a href="#" class="text-white">{{name}}</a>
                         </div>
                         <ul class="navbar-nav flex-column mt-4">
@@ -47,14 +52,13 @@
                                 class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
                           <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
                                 class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-                          <li class="nav-item"><a href="{% url 'a_company_submit' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                          <li class="nav-item"><a href="{% url 'a_interview_exp' session_id %}" class="nav-link text-white p-2 mb-2"><i
                                 class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
                                 <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
                                   class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-                          <li class="nav-item"><a href="{% url 'alumni_profileset' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                                class="fas fa-user text-light fa-lg mr-3"></i>Create Profile</a></li>
+                          
                           <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
-                                class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+                                class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
 
                             <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
                         </ul>
@@ -113,68 +117,244 @@
 
 
     <section>
-
-        <div class="container-fluid">
-          <div class="row mb-10">
+        <div class="detail"> <div class="container-fluid">
+          <div class="row mb-8">
             <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
               <div class="row">
-                <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
-                  <h3 class="text-muted text-center mb-3">Alumni List</h3>
-                  <form action="" method="POST">
-                    {% csrf_token %}
-                    <div class="form-row">
-                        <div class="form-group col-md-6">
-                            <label for="firstname">First Name</label>
-                            <input type="text" class="form-control" name="firstname" value="{{details.firstname}}">
+                <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
+                  <br>
+                  <br>
+                  <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
+                    <ol class="breadcrumb mb-0">
+    
+                      <button type="button" class="btn btn-primary back">Back</button>
+                    </ol>
+                  </nav>
+                </div>
+              </div>
+              
+                {% csrf_token %}
+              <div class="row">
+                <div class="col-lg-4">
+                  <div class="card mb-4">
+                    <div class="card-body text-center">
+                      {% if img.image.url %}
+                      <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                      {% else %}
+                      <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                        style="width: 150px;">
+                      {% endif %}
+                      <form action="" method="POST" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="file" name="userimage" id="fileToUpload">
+                      <h5 class="my-3"></h5>
+                      <p class="text-muted mb-1"><b><input type="text" value="{{details.roll}}" name="rollnumber" id=""></b></p>
+                      <p class="text-muted mb-4"><b>Firstname<input type="text" value="{{details.firstname}}" name="firstname"
+                            id="">Lastname<input type="text" value="{{details.lastname}}" name="lastname" id=""></b></p>
+                      <p class="text-muted mb-4"> </p>
+                      <div class="d-flex justify-content-center mb-2">
+    
+                      </div>
+                    </div>
+                  </div>
+    
+                </div>
+                <div class="col-lg-8">
+                  <div class="card mb-4">
+                    <div class="card-body">
+                      <div class="row">
+    
+                        <div class="col-sm-3">
+                          <p class="mb-0">Working At</p>
                         </div>
-                        <div class="form-group col-md-6">
-                            <label for="inputPassword4">Last Name</label>
-                            <input type="text" class="form-control" name="lastname" value="{{details.lastname}}">
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.workingat}}" name="workingat" id=""></p>
                         </div>
+                      </div>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Designation</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.designation}}" name="designation" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Department</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.department}}" name="department" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Batch</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.batch}}" name="batch" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Official Email</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.oemail}}" name="oemail" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <center>
+                        <h3><u>Personal Information</u></h3>
+                      </center>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Personal Email</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.pmeail}}" name="pmeail" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <div class="row">
+                        <div class="col-sm-3">
+                          <p class="mb-0">Phone</p>
+                        </div>
+                        <div class="col-sm-9">
+                          <p class="text-muted mb-0"><input type="text" value="{{details.phone}}" name="phone" id=""></p>
+                        </div>
+                      </div>
+                      <hr>
+                      <input type="submit" class="btn btn-success" name="" id="">
                     </div>
-                    <div class="form-group">
-                        <label for="batch"><b>Batch</b></label>
-                        <input type="text" class="form-control" name="batch" value="{{details.batch}}">
-                    </div>
-                
-                    </script>
-                    <div class="form-group">
-                        <label for="rollnumber">Roll Number</label>
-                        <input type="text" class="form-control" name="rollnumber" value="{{details.roll}}">
-                    </div>
-                    <div class="form-group">
-                        <label for="department">Department</label>
-                        <input type="text" class="form-control" name="department" value="{{details.department}}">
-                    </div>
-                    <div class="form-group">
-                        <label for="rollnumber">Official Email</label>
-                        <input type="email" class="form-control" name="oemail" value="{{details.oemail}}">
-                    </div>
-                    <div class="form-group">
-                        <label for="rollnumber">Personal Email</label>
-                        <input type="email" class="form-control" name="pemail" value="{{details.pmeail}}">
-                    </div>
-                    <div class="
-                form-group">
-                        <label for="tel">Phone</label>
-                        <input type="tel" name="phone" class="form-control" name="phone" value="{{details.phone}}"
-                            required>
-                    </div>
-                    <div class="form-group">
-                        <label for="workingat"><b>Working At (Mention as NA if not applicable)</b></label>
-                        <input type="text" value="{{details.workingat}}" class="form-control" name="workingat" placeholder="Woriking At">
-                    </div>
-                    <input type="submit" class="btn btn-primary" name="Update" id="">
-    
-    
-    
-                </form>
-    
-                  
+                  </form>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
+        </div>
+        </div>
+        </div>
+      </form>
+        <div class="edit">
+          <div class="container-fluid">
+            <div class="row mb-8">
+              <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
+                <div class="row">
+                  <div class="col-xl-15 col-lg-12 col-md-20 ml-auto">
+                    <br>
+                    <br>
+                    <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
+                      <ol class="breadcrumb mb-0">
+    
+                        <button type="button" class="btn btn-primary edit_btn">Edit</button>
+                      </ol>
+                    </nav>
+                  </div>
+                </div>
+    
+                <div class="row">
+                  <div class="col-lg-4">
+                    <div class="card mb-4">
+                      <div class="card-body text-center">
+                        {% if img.image.url %}
+                        <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                        {% else %}
+                        <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                          style="width: 150px;">
+                        {% endif %}
+                        
+                        <p class="text-muted mb-1"><b>{{details.roll}}</b></p>
+                        <p class="text-muted mb-4"><b>{{details.firstname}} {{details.lastname}}</b></p>
+                        <p class="text-muted mb-4"> </p>
+                        <div class="d-flex justify-content-center mb-2">
+    
+                        </div>
+                      </div>
+                    </div>
+    
+                  </div>
+                  <div class="col-lg-8">
+                    <div class="card mb-4">
+                      <div class="card-body">
+                        <div class="row">
+    
+                          <div class="col-sm-3">
+                            <p class="mb-0">Working At</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.workingat}}</p>
+                          </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                          <div class="col-sm-3">
+                            <p class="mb-0">Designation</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.Designation}}</p>
+                          </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                          <div class="col-sm-3">
+                            <p class="mb-0">Batch</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.batch}}</p>
+                          </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                          <div class="col-sm-3">
+                            <p class="mb-0">Official Email</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.oemail}}</p>
+                          </div>
+                        </div>
+                        <hr>
+                        <center>
+                          <h3><u>Personal Information</u></h3>
+                        </center>
+                        <div class="row">
+                          <div class="col-sm-3">
+                            <p class="mb-0">Personal Email</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.pmeail}}</p>
+                          </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                          <div class="col-sm-3">
+                            <p class="mb-0">Phone</p>
+                          </div>
+                          <div class="col-sm-9">
+                            <p class="text-muted mb-0">{{details.phone}}</p>
+                          </div>
+                        </div>
+                        <hr>
+    
+                      </div>
+    
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+        </div>
+    
       </section>
 
 
@@ -320,5 +500,24 @@
     });
 </script>
 
-
+<script>
+    const details=document.querySelector('.detail')
+    const edit=document.querySelector('.edit')
+    const edit_btn=document.querySelector('.edit_btn')
+    const back=document.querySelector('.back')
+    window.onload = () => {
+      details.style.display = 'none'
+      edit.style.display = 'block'
+    }
+    edit_btn.addEventListener('click', () => {
+      details.style.display = 'block'
+      edit.style.display = 'none'
+  
+    })
+    back.addEventListener('click', () => {
+      details.style.display = 'none'
+      edit.style.display = 'block'
+  
+    })
+  </script> 
 </html>

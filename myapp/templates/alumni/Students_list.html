@@ -30,8 +30,13 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="" width="50"
-                class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50"
+              class="rounded-circle mr-3">
+                  {% else %}
+                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                  class="rounded-circle mr-3">
+                  {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
@@ -45,14 +50,12 @@
               class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
         <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
               class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-        <li class="nav-item"><a href="{% url 'a_company_submit' session_id %}" class="nav-link text-white p-2 mb-2"><i
+        <li class="nav-item"><a href="{% url 'a_interview_exp' session_id %}" class="nav-link text-white p-2 mb-2"><i
               class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
               <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
                 class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-        <li class="nav-item"><a href="{% url 'alumni_profileset' session_id %}" class="nav-link text-white p-2 mb-2"><i
-              class="fas fa-user text-light fa-lg mr-3"></i>Create Profile</a></li>
         <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-              class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+              class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
               
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>
@@ -119,7 +122,7 @@
               <h3 class="text-muted text-center mb-3">Alumni List</h3>
               <form action="" method="POST">
                 {% csrf_token %}
-              <label for="">Enter the batch you want to search</label>
+              <label for="">Enter the batch</label>
               <input type="text" name="batch" id="">
               
   
@@ -145,7 +148,7 @@
                   <td>{{j.roll}}</td>
                   <td>{{j.firstname}}</td>
                   <td>{{j.lastname}}</td>
-                  <td><a href="{% url 'detail_card' session_id j.roll j.firstname j.lastname j.batch j.oemail j.pmeail j.phone %}" class="btn btn-warning">View more</a></td>
+                  <td><a href="{% url 'alumni_detailcard' session_id j.roll j.firstname j.lastname j.batch j.oemail j.pmeail j.phone %}" class="btn btn-warning">View more</a></td>
                  </tr>
         
                  {% endfor %}

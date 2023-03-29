@@ -30,26 +30,31 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="http://res.cloudinary.com/dfqddpjfl/image/upload/v1494008772/woman1_nr8qgi.jpg" width="50"
-                class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50" class="rounded-circle mr-3">
+              {% else %}
+              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg"
+                alt="face icon" width="50" class="rounded-circle mr-3">
+              {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
-            <li class="nav-item"><a href="{% url 'faculty_mainpage' uid %}" class="nav-link text-white p-2 mb-2"><i
-              class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
-        <li class="nav-item"><a href="{% url 'student_detail' uid %}" class="nav-link text-white p-2 mb-2"><i
-              class="fas fa-user text-light fa-lg mr-3"></i>Students / Alumni Record</a></li>
-        <li class="nav-item"><a href="{% url 'notifications' uid %}"
-            class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
-            Events</a></li>
-        <li class="nav-item"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
-              class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
-        <li class="nav-item"><a href="{% url 'f_company' uid %}" class="nav-link text-white p-2 mb-2"><i 
-              class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-              <li class="nav-item"><a href="{% url 'category' uid %}" class="nav-link text-white p-2 mb-2"><i 
-                class="fas fa-user text-light fa-lg mr-3"></i>Quizz</a></li>
-        <li class="nav-item"><a href=""
-            class="nav-link text-white p-2 mb-2"><i class="fas fa-id-card text-light fa-lg mr-3"></i>Update
-            Profile</a></li>
+            <ul class="navbar-nav flex-column mt-4">
+              <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
+              <li class="nav-item"><a href="{% url 'student_detail' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Students / Alumni Record</a></li>
+              <li class="nav-item"><a href="{% url 'notifications' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                  Events</a></li>
+              <li class="nav-item"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
+              <li class="nav-item"><a href="{% url 'f_company' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
+              <li class="nav-item"><a href="{% url 'add_questions' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Quizz</a></li>
+              <li class="nav-item"><a href="{% url 'f_update_profile' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>My
+                  Profile</a></li>
 
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>

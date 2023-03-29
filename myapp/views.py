@@ -1,5 +1,6 @@
 from django.shortcuts import render,redirect
 from datetime import datetime,timezone,timedelta
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 import uuid
 import pyrebase
@@ -9,9 +10,10 @@ from django.http import JsonResponse,HttpResponse
 from .models import *
 import pandas as pd
 from django.conf import settings
-import schedule
-import time
+import pytz
 import datetime
+from django.contrib.auth.decorators import login_required
+
 
 
 
@@ -104,11 +106,13 @@ def postsignUp(request):
         uid = user['localId']
         data={'role':"student",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department}
         database.child("users").child(uid).child("details").set(data)
+        timestamp = timezone.now()
+        last_update={'timestamp':timestamp,'pemail':pemail}
+        database.child("last_update").child(uid).child("details").set(last_update)
         return redirect('login')
     except:
         return render(request,"signUp.html")
     
-
 
 def welcome(request,session_id):
     points_list=[]
@@ -131,14 +135,30 @@ def welcome(request,session_id):
 
     
 
+    
+
     sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
     print(sorted_points_list)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+    # Handle the case where the object does not exist
+    # For example, you can set img to None or return an error message
+        img = None
+    print(request.session['uid'])
+    if request.session['uid'] is None:
+        print("success")
 
-    context={'session_id':session_id,'name':name,'points_list':sorted_points_list}
+    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img}
 
     return render(request,"welcome_msg.html",context)
 
 def update_profile(request,session_id):
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
 
     result=database.child("users").child(session_id).child("details").get().val()
     if result is None:
@@ -146,28 +166,42 @@ def update_profile(request,session_id):
         return render(request,"welcome_msg.html",{'message':message,'session_id':session_id})
 
     else:
-        if request.method=="POST":
+        if request.method=="POST" and request.FILES['userimage']:
+            image=request.FILES['userimage']
             roll=request.POST.get('rollnumber')
             firstname=request.POST.get('firstname')
             lastname=request.POST.get('lastname')
             phone=request.POST.get('phone')
             batch=request.POST.get('batch')
-            pemail=request.POST.get('pemail')
+            pemail=request.POST.get('pmeail')
             oemail=request.POST.get('oemail')
             department=request.POST.get('department')
-            print(department)
-            print(roll)
-            print(batch)
             workingat=request.POST.get('workingat')
             data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat}
-            database.child("users").child(session_id).child("details").set(data)
+            database.child("users").child(session_id).child("details").update(data)
+            timestamp = timezone.now()
+            last_update={'timestamp':timestamp,'pemail':pemail}
+            database.child("last_update").child(session_id).child("details").set(last_update)
+            try:
+                img = UserImage.objects.get(user_id=session_id)
+                img.image=image
+                img.save()
+            except ObjectDoesNotExist:
+                UserImage.objects.create(user_id=session_id,image=image)
 
-    image=UserImage.objects.get(user_id=session_id)
-    print(image)
-    context={'session_id':session_id,'details':result,'image':image}
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+    context={'session_id':session_id,'details':result,'img':img,'name':name}
     return render(request,"update_profile.html",context)
 
 def alumnilist(request,session_id):
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
     final_list=[]
     if request.method=="POST":
         batch=request.POST.get('batch')
@@ -178,17 +212,21 @@ def alumnilist(request,session_id):
                 final_list.append(result[i]['details'])
 
     not_list = sorted(final_list,key= lambda x : x["roll"])
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
         
-    context={'session_id':session_id,'final':not_list}   
+    context={'session_id':session_id,'final':not_list,'name':name,'img':img}   
     return render(request,"alumni_list.html",context)
 
 
 def notification_detail_student(request,not_id,session_id,title,startdate,enddate,description):
-
+    attachment=notification_upload.objects.get(not_id=not_id)
     print(not_id)
     print(session_id)
     update_status=database.child("view_status").child(session_id).child("notification").child(not_id).child("status").update({'isopen':True})
-    context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description}
+    context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
     return render(request,"st_notification_detail.html",context)
 
 def notification_history(request,session_id):
@@ -318,9 +356,19 @@ def notification_history(request,session_id):
     
 
     fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
 
     context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,
-    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count}
+    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'img':img,'name':name}
     return render(request,"notification_history.html",context)
 
 def jobs(request,session_id):
@@ -333,7 +381,19 @@ def jobs(request,session_id):
     else:
         print("None")
 
-    context={'session_id':session_id,'job_list':job_list}
+
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+
+    context={'session_id':session_id,'job_list':job_list,'name':name,'img':img}
     return render(request,"jobs.html",context)
 
 def job_details(request,session_id,profile,rounds,description,interview_date,attachment):
@@ -341,11 +401,19 @@ def job_details(request,session_id,profile,rounds,description,interview_date,att
     return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
 def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
     
-    # list=[]
-    # for i in details:
-    #     list.append(i)
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id}
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+        
+
+    context={'img':img,'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'name':name}
     return render(request,"detail_card.html",context)
 
 def interview_experience(request,session_id):
@@ -365,6 +433,7 @@ def interview_experience(request,session_id):
 
     if request.method=="POST":
         name=request.POST.get('name')
+        com=request.POST.get('company')
         company=request.POST.get('company_name')
         round=request.POST.get('rounds')
         mode=request.POST.get('mode')
@@ -380,22 +449,31 @@ def interview_experience(request,session_id):
             'mode':mode,
             'exp':exp,
             'roll':roll,
-            'batch':batch
+            'batch':batch,
+            'com':com
         }
-        print(data)
         database.child("Interview_exp").child(id).set(data)
         return redirect('interview_exp',session_id)
 
-    
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
     
 
-    context={'session_id':session_id}
+    context={'session_id':session_id,'name':name,'img':img}
     return render(request,'interview_exp.html',context)
 
 def company_submit(request,session_id):
 
     int_exp_list=[]
     co_list=[]
+    com_list=[]
     res=database.child("Interview_Exp").get().val()
     if res is not None:
         for i in res.keys():
@@ -403,6 +481,8 @@ def company_submit(request,session_id):
                 co_list.append(res[i]["details"]["company"])
     else:
         print("None")
+
+    
 
     if request.method=="POST":
         company=request.POST.get('company')
@@ -413,16 +493,21 @@ def company_submit(request,session_id):
                 int_exp_list.append(res[i]["details"])
     print(int_exp_list)
     print(co_list)
+    resu= database.child("users").child(session_id).child("details").get()
+    a= resu.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+    
 
-    return render(request,"company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list})
+    return render(request,"company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list,'name':name,'img':img})
 
 def alumni_login(request):
-    users_data = database.child("users").get().val()
-
-    # Loop through each user's data and update the email field to an empty string
-    for i, data in users_data.items():
-        database.child("users").child(i).child("details").update({"pmeail": "rohitsmash06@gmail.com"})
-
+    
     return render(request,'alumni/alumni_login.html')
 
 def alumni_postsignin(request):
@@ -433,7 +518,7 @@ def alumni_postsignin(request):
         user=authe.sign_in_with_email_and_password(email,pasw)
         session_id=user['localId']
         request.session['uid']=str(session_id)
-        res= database.child("users").child(session_id).child("report").get()
+        res= database.child("users").child(session_id).child("details").get()
         print(res)
         value=res.val()
         rol=value['role']
@@ -442,7 +527,7 @@ def alumni_postsignin(request):
             return redirect('/alumni_mainpage/{}'.format(session_id))
         else:
             message="your role is student. Please login with student login"
-            return render(request,"alumni.alumni/login.html",{"mess":message})
+            return render(request,"alumni/login.html",{"mess":message})
     except:
         message="Invalid Credentials!!Please ChecK your Data"
         return render(request,"alumni/alumni_login.html",{"message":message})
@@ -453,15 +538,27 @@ def alumni_signup(request):
     return render(request,'alumni/alumni_signup.html')
 
 def alumni_postsignup(request):
-    email = request.POST.get('email')
+    email = request.POST.get('oemail')
     passs = request.POST.get('password')
     name = request.POST.get('name')
+    roll=request.POST.get('roll_number')
+    firstname=request.POST.get('firstname')
+    lastname=request.POST.get('lastname')
+    phone=request.POST.get('phone')
+    batch=request.POST.get('batch')
+    pemail=request.POST.get('pemail')
+    oemail=request.POST.get('oemail')
+    department=request.POST.get('department')
+    timestamp = timezone.now()
+    
 
     try:
         user=authe.create_user_with_email_and_password(email,passs)
         uid = user['localId']
-        data={"name":name,"role":"alumni"}
-        database.child("users").child(uid).child("report").set(data)
+        data={'role':"alumni",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department}
+        database.child("users").child(uid).child("details").set(data)
+        # last_update={'timestamp':timestamp,'pemail':pemail}
+        # database.child("last_update").child(uid).child("details").set(last_update)
         return redirect('alumni_login')
 
     except:
@@ -484,16 +581,21 @@ def alumni_mainpage(request,session_id):
             points_list.append(point_data)  # append the dictionary to points_list
 
     res= database.child("users").child(session_id).child("details").get()
-    # a= res.val()
-    # firstname=a['firstname']
-    # lastname=a['lastname']
-    # name=firstname+lastname
-    # print(name)
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
+   
 
     sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
     print(sorted_points_list)
 
-    context={'session_id':session_id,'points_list':sorted_points_list}
+    context={'session_id':session_id,'points_list':sorted_points_list,'img':img,'name':name}
     return render(request,'alumni/alumni_mainpage.html',context)
 
 def a_interview_experience(request,session_id):
@@ -513,6 +615,7 @@ def a_interview_experience(request,session_id):
 
     if request.method=="POST":
         name=request.POST.get('name')
+        com=request.POST.get('company')
         company=request.POST.get('company_name')
         round=request.POST.get('rounds')
         mode=request.POST.get('mode')
@@ -528,17 +631,27 @@ def a_interview_experience(request,session_id):
             'mode':mode,
             'exp':exp,
             'roll':roll,
-            'batch':batch
+            'batch':batch,
+            'com':com
         }
         print(data)
         database.child("Interview_exp").child(id).set(data)
         return redirect('interview_exp',session_id)
 
-    
+    name_res= database.child("users").child(session_id).child("details").get()
+    a= name_res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
     
 
-    context={'session_id':session_id}
-    return render(request,'a_interview_exp.html',context)
+    context={'session_id':session_id,'name':name,'img':img}
+    return render(request,"alumni//a_interview_exp.html",context)
 
 def a_company_submit(request,session_id):
 
@@ -561,8 +674,19 @@ def a_company_submit(request,session_id):
                 int_exp_list.append(res[i]["details"])
     print(int_exp_list)
 
+    name_res= database.child("users").child(session_id).child("details").get()
+    a= name_res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
 
-    return render(request,"a_company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list})
+
+    return render(request,"alumni/a_company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list,'name':name,'img':img})
 
 
 
@@ -606,27 +730,66 @@ def alumni_notification(request,session_id):
     status=database.child("view_status").child(session_id).child("notification").get().val() 
 
     not_list=[]
+    al_not_count=int(0)
     event = database.child("event_notification").get().val()
     if event is not None:
         for i in event.keys():
             if(event[i]['details']['notification_pushedby'] == "alumni"):
-                not_list.append(event[i]['details']) 
+                not_list.append(event[i]['details'])
         
     else:
         Message="No events"
         print(Message)
 
+    if status is not None:
+        for i in status.keys():
+            notification_details = database.child("event_notification").child(i).child("details").get().val()
+            if notification_details["notification_pushedby"] == "alumni":
+                if status[i]['status']['isopen'] == False:
+                    al_not_count+= int(1)
+        
+        print(al_not_count)
+
+    st_not_count=int(0)
     st_notificataion_list=[]
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "student"):
-                st_notificataion_list.append(events[i]['details']) 
+            if(events[i]['details']['notification_pushedby'] == "faculty"):
+                st_notificataion_list.append(events[i]['details'])
+                
+        print(st_notificataion_list)
         
     else:
         message="No Events to Display"
         print(message)
 
+    if status is not None:
+        for i in status.keys():
+            notification_details = database.child("event_notification").child(i).child("details").get().val()
+            if notification_details["notification_pushedby"] == "student":
+                if status[i]['status']['isopen'] == False:
+                    st_not_count+= int(1)
+        
+        print(st_not_count)
+
+    fl_list=[]
+    fl_not_count=int(0)
+    events = database.child("event_notification").get().val()
+    if events is not None:
+        for i in events.keys():
+            if(events[i]['details']['notification_pushedby'] == "faculty"):
+                fl_list.append(events[i]['details'])
+ 
+    if status is not None:
+        for i in status.keys():
+            notification_details = database.child("event_notification").child(i).child("details").get().val()
+            if notification_details["notification_pushedby"] == "faculty":
+                if status[i]['status']['isopen'] == False:
+                    fl_not_count+= int(1)
+        
+        print(fl_not_count)
+                
     my_list=[]
     my_notification = database.child("event_notification").get().val()
     if my_notification is not None:
@@ -640,20 +803,31 @@ def alumni_notification(request,session_id):
     
 
     st_notificataion_list = sorted(st_notificataion_list,key= lambda x : x["date"], reverse=True)
-    print("st_not")
-    print(st_notificataion_list)
 
     not_list = sorted(not_list,key= lambda x : x["date"], reverse=True)
-    print(not_list)
+    
 
     my_list=sorted(my_list,key=lambda x: x["date"],reverse=True)
-    print("mylist")
-    print(my_list)
+    
+
+    fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
+
+    name_res= database.child("users").child(session_id).child("details").get()
+    a= name_res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
 
     
 
 
-    context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list}
+    context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,
+    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'img':img,'name':name}
     return render(request,"alumni/alumni_notification.html",context)
 
 def students_list(request,session_id):
@@ -668,14 +842,35 @@ def students_list(request,session_id):
                 final_list.append(result[i]['details'])
         print("the final")
         print(final_list)
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
     not_list = sorted(final_list,key= lambda x : x["roll"])
 
-    context={'session_id':session_id,'not_list':not_list}
+    context={'session_id':session_id,'not_list':not_list,'img':img,'name':name}
     return render(request,'alumni/students_list.html',context)
 
-def alumni_detailcard(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone,workingat):
+def alumni_detailcard(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
+    print(phone)
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    print(name)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
 
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'workingat':workingat}
+    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name}
     return render(request,"alumni/alumni_detailcard.html",context)
 
 def alumni_profile(request,session_id):
@@ -714,24 +909,39 @@ def alumni_updateprofile(request,session_id):
 
     else:
         if request.method=="POST":
+            image=request.FILES['userimage']
             roll=request.POST.get('rollnumber')
             firstname=request.POST.get('firstname')
             lastname=request.POST.get('lastname')
             phone=request.POST.get('phone')
             batch=request.POST.get('batch')
-            pemail=request.POST.get('pemail')
+            pemail=request.POST.get('pmeail')
             oemail=request.POST.get('oemail')
             department=request.POST.get('department')
-            print(department)
-            print(roll)
-            print(batch)
             workingat=request.POST.get('workingat')
-            data={'role':'alumni','firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':workingat}
-            database.child("users").child(session_id).child("details").set(data)
-            resul=database.child("users").child(session_id).child("details").get().val()
-            return render(request,"alumni/alumni_updateprofile.html",{'session_id':session_id,'details':resul})
+            data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat}
+            database.child("users").child(session_id).child("details").update(data)
+            timestamp = timezone.now()
+            last_update={'timestamp':timestamp,'pemail':pemail}
+            database.child("last_update").child(session_id).child("details").set(last_update)
+            try:
+                img = UserImage.objects.get(user_id=session_id)
+                img.image=image
+                img.save()
+            except ObjectDoesNotExist:
+                UserImage.objects.create(user_id=session_id,image=image)
 
-    context={'session_id':session_id,'details':result}
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img=None
+
+    context={'session_id':session_id,'details':result,'img':img,'name':name}
     return render(request,"alumni/alumni_updateprofile.html",context)
 
 def notification_detail(request,description,title,att,startdate,enddate):
@@ -826,7 +1036,16 @@ def get_rollnumber(request,session_id):
 
         
     print(unique_messages)
-    context={'session_id':session_id,'users_list':users_list,'sender':sender,'hist':unique_messages}
+    resu= database.child("users").child(session_id).child("details").get()
+    a= resu.val()
+    firstname=a['firstname']
+    lastname=a['lastname']
+    name=firstname+lastname
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+    context={'session_id':session_id,'users_list':users_list,'sender':sender,'hist':unique_messages,'name':name,'img':img}
     return render(request,"chat/roll.html",context)
 
 def room(request,session_id,sender,receiver):
@@ -849,8 +1068,6 @@ def send(request):
     receiver=request.POST.get('room_id')
     message=request.POST.get('message')
     timest = datetime.datetime.now()
-
-# display the timestamp in a specific format
     timestamp = timest.strftime("%Y-%m-%d %H:%M:%S")
     data={'room_id':receiver,'message':message,'timestamp':timestamp,'sender':sender,'receiver':receiver}
     print(data)
@@ -878,10 +1095,10 @@ def job_post(request,session_id):
     sender=None
     rollnumber=None
     result=database.child("users").get().val()
-    for i in result.keys():
-        if(i == session_id):
-            sender=result[i]["details"]["firstname"]
-            rollnumber=result[i]["details"]["roll"]
+    # for i in result.keys():
+    #     if(i == session_id):
+            # sender=result[i]["details"]["username"]
+            # rollnumber=result[i]["details"]["roll"]
     if request.method == "POST":
         print("working")
         company_name=request.POST.get('company_name')
@@ -979,31 +1196,44 @@ def faculty_signup(request):
     pass1 = request.POST.get('password')
     pass2 = request.POST.get('password2')
     username=request.POST.get('username')
-    if pass1 != pass2:
+    designation=request.POST.get('designation')
+    if pass1 == pass2:
 
         try:
             user=authe.create_user_with_email_and_password(email,pass1)
             uid = user['localId']
-            data={'role':"faculty",'email':email,'username':username}
+            data={'role':"faculty",'email':email,'username':username,'workingat':"PSG COLLEGE OF TECHNOLOGY",'designation':designation}
             database.child("faculty").child(uid).child("details").set(data)
             return redirect('faculty_signIn')
         except:
             return render(request,"faculty/faculty_signup.html")
 
     else:
-        print("not matched")
         return redirect('faculty_signUp')
         
 
     return render(request,"faculty/faculty_signup.html")
 
+
+def f_logout(request):
+
+    timestamp = timezone.now()
+    user_id= request.session['uid']
+    database.child("last_login").child(user_id).child("time").set(str(timestamp))
+    
+    return render(request,"faculty/faculy_login.html")
+
 def faculty_mainpage(request,uid):
 
     res= database.child("faculty").child(uid).child("details").get()
-    
     a= res.val()
     name=a['username']
-    context={'uid':uid,'name':name}
+
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img=None
+    context={'uid':uid,'name':name,'img':img}
     return render(request,"faculty/faculty_mainpage.html",context)
 
 def student_details(request,uid):
@@ -1015,31 +1245,48 @@ def student_details(request,uid):
             if(result[i]['details']['batch'] == batch):
                 final_list.append(result[i]['details'])
     print(final_list)
-    context={'uid':uid,'final_list':final_list}
+
+    res= database.child("faculty").child(uid).child("details").get()
+    a= res.val()
+    name=a['username']
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img=None
+    context={'uid':uid,'final_list':final_list,'name':name,'img':img}
     return render(request,"faculty/student_details.html",context)
 
 def user_detail_card(request,uid,roll,firstname,lastname,batch,oemail,pemail,phone):
-    
-    # list=[]
-    # for i in details:
-    #     list.append(i)
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'uid':uid}
+    res= database.child("faculty").child(uid).child("details").get()
+    a= res.val()
+    name=a['username']
+    session_id=None
+    ses_id=database.child("users").get().val()
+    for i in ses_id.keys():
+        if ses_id[i]['details']['roll']==roll:
+            session_id=i
+    print(session_id)
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'uid':uid,'name':name,'img':img}
     return render(request,"faculty/u_detail_card.html",context)
     
 def notifications(request,uid):
     mail_list=["21mx123@psgtech.ac.in"]
-    if request.method=="POST":
+    if request.method=="POST" and request.FILES['attachment']:
         title=request.POST.get('title')
         des=request.POST.get('des')
-        att=request.POST.get('attachment')
+        att=request.FILES['attachment']  
         startdate=request.POST.get('startdate')
         enddate=request.POST.get('enddate')
-        now = datetime.now()
-        current_time = now.strftime("%H:%M:%S")
-        today = timezone.now().timestamp()
+        today = datetime.datetime.now(pytz.timezone('UTC'))
+        timestamp = today.timestamp()
+        current_time = datetime.datetime.fromtimestamp(timestamp, pytz.timezone('UTC')).strftime("%H:%M:%S")
         notification_id = uuid.uuid4()
 
-        data={'id':str(notification_id),'title':title,'startdate':startdate,'enddate':enddate,'description':des,'attachment':att,'time':current_time,'date':today,'sender_id':uid,'notification_pushedby':"faculty",'session_id':uid}
+        data={'id':str(notification_id),'title':title,'startdate':startdate,'enddate':enddate,'description':des,'time':str(today),'current_time':str(current_time),'date':str(timestamp),'sender_id':uid,'notification_pushedby':"faculty",'session_id':uid,}
         database.child("event_notification").child(notification_id).child("details").set(data)
 
         result=database.child("users").get().val()
@@ -1047,6 +1294,14 @@ def notifications(request,uid):
         for i in result.keys():
             not_details={'isopen':False}
             notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
+
+        facult_result=database.child("faculty").get().val()
+        print(result)
+        for i in facult_result.keys():
+            not_details={'isopen':False}
+            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
+
+        notification_upload.objects.create(not_id=notification_id,attachment=att)
         # result=database.child("users").get().val()
         # if result is not None:
         #     for i in result.keys():
@@ -1079,6 +1334,15 @@ def notifications(request,uid):
     else:
         Message="No events"
         print(Message)
+    al_not_count=int(0)
+    if status is not None:
+        for i in status.keys():
+            notification_details = database.child("event_notification").child(i).child("details").get().val()
+            if notification_details["notification_pushedby"] == "alumni":
+                if status[i]['status']['isopen'] == False:
+                    al_not_count+= int(1)
+    print("count")
+    print(al_not_count)
 
     st_notificataion_list=[]
     events = database.child("event_notification").get().val()
@@ -1091,12 +1355,24 @@ def notifications(request,uid):
         message="No Events to Display"
         print(message)
 
+    st_not_count=int(0)
+    if status is not None:
+        for i in status.keys():
+            notification_details = database.child("event_notification").child(i).child("details").get().val()
+            if notification_details["notification_pushedby"] == "student":
+                if status[i]['status']['isopen'] == False:
+                    st_not_count+= int(1)
+    print("count")
+    print(st_not_count)
+
     fl_list=[]
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
             if(events[i]['details']['notification_pushedby'] == "faculty"):
                 fl_list.append(events[i]['details'])
+    else:
+        print("None")
 
     fl_not_count=int(0)
     if status is not None:
@@ -1130,14 +1406,22 @@ def notifications(request,uid):
     
 
     fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
+    name_res= database.child("faculty").child(uid).child("details").get()
+    a= name_res.val()
+    name=a['username']
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img=None
 
-    context={'uid':uid,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,'fl_not_count':fl_not_count}
+    context={'uid':uid,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'st_not_count':st_not_count,'name':name,'img':img}
 
     return render(request,"faculty/notifications.html",context)
 
 def notification_details(request,uid,id,title,startdate,enddate,description):
-
-    context={'uid':uid,'title':title,'startdate':startdate,'enddate':enddate,'description':description}
+    attachment=notification_upload.objects.get(not_id=id)
+    update_status=database.child("view_status").child(uid).child("notification").child(id).child("status").update({'isopen':True})
+    context={'uid':uid,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
     return render(request,"faculty/notification_details.html",context)
 
 def f_jobs(request,uid):
@@ -1149,22 +1433,28 @@ def f_jobs(request,uid):
 
     else:
         print("None")
-
-    context={'uid':uid,'job_list':job_list}
+    name_res= database.child("faculty").child(uid).child("details").get()
+    a= name_res.val()
+    name=a['username']
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img=None
+    context={'uid':uid,'job_list':job_list,'name':name,'img':img}
     return render(request,"faculty/f_jobs.html",context)
 
 def f_job_details(request,uid,profile,rounds,description,interview_date,attachment):
     
     return render(request,"faculty/f_job_details.html",{'uid':uid,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
-def f_company(request,session_id):
+def f_company(request,uid):
     int_exp_list=[]
-    co_list=[]
+    com_list=[]
     res=database.child("Interview_Exp").get().val()
     if res is not None:
         for i in res.keys():
-            if res[i]["details"]["company"] not in co_list:
-                co_list.append(res[i]["details"]["company"])
+            if res[i]["details"]["company"] not in com_list:
+                com_list.append(res[i]["details"]["company"])
     else:
         print("None")
 
@@ -1176,14 +1466,129 @@ def f_company(request,session_id):
             if res[i]["details"]['company'] == company:
                 int_exp_list.append(res[i]["details"])
     print(int_exp_list)
-
-
-    context={'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list}
+    name_res= database.child("faculty").child(uid).child("details").get()
+    a= name_res.val()
+    name=a['username']
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img=None
+    co_list=sorted(com_list )
+    context={'uid':uid,'company_list':co_list,'int_exp_list':int_exp_list,'img':img,'name':name}
     return render(request,'faculty/f_company.html',context)
 
+def f_update_profile(request,uid):
+    result=database.child("faculty").child(uid).child("details").get().val()
+    try:
+        img = UserImage.objects.get(user_id=uid)
+    except ObjectDoesNotExist:
+        img = None
+    if request.method=="POST" and request.FILES['userimage']:
+        image=request.FILES['userimage']
+        username=request.POST.get('username')
+        workingat=request.POST.get('workingat')
+        email=request.POST.get('email')
+        designation=request.POST.get('designation')
+
+        data={'username':username,'workingat':workingat,'email':email,'designation':designation}
+        database.child("faculty").child(uid).child("details").update(data)
+
+        try:
+            imag = UserImage.objects.get(user_id=uid)
+            imag.image=image
+            imag.save()
+        except ObjectDoesNotExist:
+            UserImage.objects.create(user_id=uid,image=image)
+    name_res= database.child("faculty").child(uid).child("details").get()
+    a= name_res.val()
+    name=a['username']
+    print(result)
+    context={'uid':uid,'details':result,'img':img,'name':name}
+    return render(request,'faculty/update_profile.html',context)
 
 
+from django.shortcuts import render, redirect
+from .models import Category, QuizQuestion
 
+def add_questions(request,uid):
+    category=Category.objects.all()
+    if request.method == 'POST' and request.FILES['image']:
+        category_id = request.POST.get('category')
+        image=request.FILES['image']
+        category = Category.objects.create(title=category_id,detail=category_id,image=image)
+        
+        for i in range(3):
+            question_text = request.POST.get(f'question{i}')
+            opt_1 = request.POST.get(f'opt1{i}')
+            opt_2 = request.POST.get(f'opt2{i}')
+            opt_3 = request.POST.get(f'opt3{i}')
+            opt_4 = request.POST.get(f'opt4{i}')
+            right_opt = request.POST.get(f'right_opt{i}')
+            question = QuizQuestion(category=category, question=question_text, opt_1=opt_1, opt_2=opt_2, opt_3=opt_3, opt_4=opt_4, right_opt=right_opt)
+            question.save()
+
+        context = {'categories':category,'uid':uid}
+        return render(request, 'faculty/add_questions.html', context)
+
+    context = {'categories':category,'uid':uid}
+    return render(request, 'faculty/add_questions.html', context)
+
+def view_questions(request,cat_id,uid):
+    cat=Category.objects.get(id=cat_id)
+    questions=QuizQuestion.objects.filter(category=cat_id)
+    context={'cat_id':cat_id,'uid':uid,'questions':questions,'cat':cat}
+    return render(request,'faculty/view_questions.html',context)
+
+def view_result(request,cat_id,uid):
+    category=Category.objects.get(id=cat_id)
+    attempt_users=[]
+    completed_users=[]
+    incomplete_users=[]
+    if request.method=="POST":
+        batch=request.POST.get('batch')
+        
+        result=UserCategoryAttempts.objects.filter(category=category)
+        print(result)
+
+        for i in result:
+            attempt_users.append(i.user)
+
+        users=database.child("users").get().val()
+        for j in users.keys():
+            if users[j]["details"]["batch"]==batch:
+                if j in attempt_users:
+                    completed_users.append(users[j]["details"])
+                else:
+                    incomplete_users.append(users[j]["details"])
+    print(attempt_users)
+    print(completed_users)
+    print(incomplete_users)
+    completed = sorted(completed_users,key= lambda x : x["roll"])
+    incomplete = sorted(incomplete_users,key= lambda x : x["roll"])
+    context={'category_id':cat_id,'uid':uid,'complete':completed,'incomplete':incomplete}
+    return render(request,'faculty/view_result.html',context)
+
+
+def view_answers(request,category_id,roll):
+    
+    user=database.child("users").get().val()
+    for i in user.keys():
+        if user[i]["details"]["roll"]==roll:
+            uid=i
+
+            category=Category.objects.get(id=category_id)
+            result=UserSubmittedAnswer.objects.filter(user=uid,category=category)
+            skipped=UserSubmittedAnswer.objects.filter(user=uid,category=category,right_answer="Not Submitted").count()
+            attempted=UserSubmittedAnswer.objects.filter(user=uid,category=category).exclude(right_answer="Not Submitted").count()
+            rightans=0
+            percentage=0
+            if result is not None:
+                for i in result:
+                    if i.question.right_opt == i.right_answer:
+                        rightans+=1
+            percentage=(rightans*100)/attempted
+
+    return render(request,'faculty/view_answers.html',{'result':result,'uid':uid,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
 
 
 
@@ -1236,20 +1641,20 @@ def submit_answer(request,category_id,question_id,session_id):
                 quest=QuizQuestion.objects.get(id=question_id)
                 user=session_id
                 answer='Not Submitted'
-                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer)
+                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
                 return render(request,'Quizz/questions.html',{'question':question,'category':category,'session_id':session_id})
         else:
             quest=QuizQuestion.objects.get(id=question_id)
             user=session_id
             answer=request.POST['answer']
-            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer)
+            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
 
         if question:
             return render(request,'Quizz/questions.html',{'question':question,'category':category,'session_id':session_id})
         else:
-            result=UserSubmittedAnswer.objects.filter(user=session_id)
-            skipped=UserSubmittedAnswer.objects.filter(user=session_id,right_answer="Not Submitted").count()
-            attempted=UserSubmittedAnswer.objects.filter(user=session_id).exclude(right_answer="Not Submitted").count()
+            result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
+            skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
+            attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
             rightans=0
             percentage=0
             for i in result:
@@ -1273,9 +1678,10 @@ def submit_answer(request,category_id,question_id,session_id):
         return HttpResponse("method not allowed")
 
 def result(request,category_id,session_id):
-    result=UserSubmittedAnswer.objects.filter(user=session_id)
-    skipped=UserSubmittedAnswer.objects.filter(user=session_id,right_answer="Not Submitted").count()
-    attempted=UserSubmittedAnswer.objects.filter(user=session_id).exclude(right_answer="Not Submitted").count()
+    category=Category.objects.get(id=category_id)
+    result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
+    skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
+    attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
     rightans=0
     percentage=0
     if result is not None:
@@ -1291,9 +1697,14 @@ def result(request,category_id,session_id):
 def category_a(request,session_id):
     print("function called")
     category=Category.objects.all()
+    creds=None
     print(category.values())
-    creds=database.child("points").child(session_id).get('point').val()
-    print(creds)
+    cred=database.child("points").child(session_id).get('point').val()
+    if cred is not None:
+        creds=cred['point']
+
+    else:
+        creds=int(0)
     
     context={'session_id':session_id,'category':category,'creds':creds}
     return render(request,"Quizz_A/category_a.html",context)
@@ -1331,20 +1742,20 @@ def submit_answer_a(request,category_id,question_id,session_id):
                 quest=QuizQuestion.objects.get(id=question_id)
                 user=session_id
                 answer='Not Submitted'
-                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer)
+                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
                 return render(request,'Quizz_A/questions_a.html',{'question':question,'category':category,'session_id':session_id})
         else:
             quest=QuizQuestion.objects.get(id=question_id)
             user=session_id
             answer=request.POST['answer']
-            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer)
+            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
 
         if question:
             return render(request,'Quizz_A/questions_a.html',{'question':question,'category':category,'session_id':session_id})
         else:
-            result=UserSubmittedAnswer.objects.filter(user=session_id)
-            skipped=UserSubmittedAnswer.objects.filter(user=session_id,right_answer="Not Submitted").count()
-            attempted=UserSubmittedAnswer.objects.filter(user=session_id).exclude(right_answer="Not Submitted").count()
+            result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
+            skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
+            attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
             rightans=0
             percentage=0
             for i in result:
@@ -1368,10 +1779,10 @@ def submit_answer_a(request,category_id,question_id,session_id):
         return HttpResponse("method not allowed")
 
 def result_a(request,category_id,session_id):
-    result=UserSubmittedAnswer.objects.filter(user=session_id)
-    skipped=UserSubmittedAnswer.objects.filter(user=session_id,right_answer="Not Submitted").count()
-    attempted=UserSubmittedAnswer.objects.filter(user=session_id).exclude(right_answer="Not Submitted").count()
-    
+    category=Category.objects.get(id=category_id)
+    result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
+    skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
+    attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
     rightans=0
     percentage=0
     if result is not None:
@@ -1379,6 +1790,7 @@ def result_a(request,category_id,session_id):
             if i.question.right_opt == i.right_answer:
                 rightans+=1
     percentage=(rightans*100)/attempted
+
 
     return render(request,'Quizz_A/result_a.html',{'result':result,'session_id':session_id,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
 

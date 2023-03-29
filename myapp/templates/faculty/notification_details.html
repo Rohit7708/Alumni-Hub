@@ -72,8 +72,17 @@ and main content of the page -->
           <p class="card-text"><b>End Date:</b> {{enddate}} </p>
         </div>
         <div class="card-footer text-muted">
-            </div><p> Attachment:</p></div>
-          
+          <p>{{ attachment.attachment }}</p>
+          {% if attachment %}
+          {% if attachment.attachment.url %}
+            {% if attachment.attachment.url|lower|slice:'-3' == 'pdf' %}
+              <embed src="{{ attachment.attachment.url }}" type="application/pdf" width="100%" height="600px">
+            {% else %}
+              <a href="{{ attachment.attachment.url }}" download>Download Attachment</a>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+        
         </div>
       </div>
       

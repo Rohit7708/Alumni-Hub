@@ -36,8 +36,7 @@ def send_inactive_user_emails():
     # Send email to inactive users
     for user_id in inactive_users:
         # your email sending code here
-       res=database.child("users").child(user_id).child("details").get().val()
-       mail_id=res['pmeail']
+       mail_id='21mx123@psgtech.ac.in'
        print(mail_id)
        EMAIL_ADDRESS='alumnihub.portal@gmail.com'
        EMAIL_PASSWORD='kiliblelhkqlpsqp'
@@ -58,3 +57,5 @@ schedule.every(1).minutes.do(send_inactive_user_emails)
 while True:
     schedule.run_pending()
     time.sleep(1)
+
+

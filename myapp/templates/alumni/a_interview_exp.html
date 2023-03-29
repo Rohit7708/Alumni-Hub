@@ -18,6 +18,62 @@
   <link rel="stylesheet" href="style.css">
 
   <title></title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+  <script>
+    
+    var sessionTimeout = 600000 // 20 seconds in milliseconds
+    var lastActivity = new Date().getTime();
+    console.log(lastActivity)
+
+
+    // Check for inactivity every second
+    var interval = setInterval(function () {
+      var currentTime = new Date().getTime();
+      console.log(currentTime)
+      var elapsedTime = currentTime - lastActivity;
+      console.log(elapsedTime)
+      if (elapsedTime > sessionTimeout) {
+        alert("Your session has expired. Please log in again.")
+        window.location.href = "/logout"; // Redirect to the logout URL
+      }
+    }, 1000);
+
+    // Update last activity timestamp on user interaction
+    $(document).on('mousemove click scroll keydown', function () {
+      lastActivity = new Date().getTime();
+    });
+
+    // Handle window unload event to store last activity timestamp
+    window.onbeforeunload = function () {
+      var lastloggedin= new Date().getTime();
+      window.location.href = "/logout";
+      fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
+      clearInterval(interval)
+      return "are u sure";
+
+    };
+  window.addEventListener("unload", () => {
+  alert("CLOSING WINDOW");
+  
+
+  // Make a POST request to the logout view using AJAX
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/logout/");
+  xhr.setRequestHeader("Content-Type", "application/json");
+  xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
+  xhr.onload = () => {
+    // Handle the response from the server
+    if (xhr.status === 200) {
+      // Redirect the user to the login page
+      window.location.href = "/login/";
+    } else {
+      console.error("Logout failed:", xhr.statusText);
+    }
+  };
+  xhr.send(JSON.stringify({}));
+});
+</script>
 </head>
 
 <body>
@@ -35,29 +91,32 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="http://res.cloudinary.com/dfqddpjfl/image/upload/v1494008772/woman1_nr8qgi.jpg" width="50"
-                class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50"
+              class="rounded-circle mr-3">
+                  {% else %}
+                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                  class="rounded-circle mr-3">
+                  {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
-              <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
+              <li class="nav-item"><a href="{% url 'welcome' session_id %}" class="nav-link text-white p-2 mb-2"><i
                 class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
-          <li class="nav-item"><a href="{% url 'students_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Students List</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_notification' session_id %}" class="nav-link text-white p-2 mb-2"><i
+          <li class="nav-item"><a href="{% url 'alumni_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                class="fas fa-user text-light fa-lg mr-3"></i>Alumni / Students Records</a></li>
+          <li class="nav-item"><a href="{% url 'notification_history' session_id %}" class="nav-link text-white p-2 mb-2"><i
                 class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
-          <li class="nav-item"><a href="{% url 'job_post' session_id %}" class="nav-link text-white p-2 mb-2"><i
+          <li class="nav-item"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
                 class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
           <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
                 class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
           <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
                 class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-                <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
+                <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i
                   class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_profileset' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Create Profile</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+          <li class="nav-item"><a href="{% url 'update_profile' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
 
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>
@@ -118,7 +177,7 @@
     <div class="container">
 
       <div class=" text-center mt-5">
-        <a href="{% url 'a_company_submit' session_id %}" class="btn btn-primary float-right">View Others Interview Experience</a> 
+        <a href="{% url 'company_submit' session_id %}" class="btn btn-primary float-right">View Others Interview Experience</a> 
         <br><br>
 
         <h1>Share Your Interview Experience Here</h1>
@@ -153,14 +212,48 @@
                       <div class="col-md-6">
                         <div class="form-group">
                           <label for="form_lastname">Company Name *</label>
-                          <input id="form_lastname" type="text" name="company_name" class="form-control"
-                            placeholder="Please enter company name *" required="required"
-                            data-error="Lastname is required.">
+                          <select name="company" class="form-control form-control-sm" id="">
+                            <option value="">--------------</option>
+                            <option value="ACCENTURE">ACCENTURE</option>
+                            <option value="Caterpillar India, Chennai">Caterpillar India, Chennai</option>
+                            <option value="CITI INDIA, Mumbai">CITI INDIA, Mumbai</option>
+                            <option value="Citi India, Mumbai">Citi India, Mumbai</option>
+                            <option value="Cisco">Cisco</option>
+                            <option value="Computer Vision Technology">Computer Vision Technology</option>
+                            <option value="ConstructN">ConstructN</option>
+                            <option value="Deloitte">Deloitte</option>
+                            <option value="Ford">Ford</option>
+                            <option value="IBM">IBM</option>
+                            <option value="Infibeam Avenues Bangalore">Infibeam Avenues Bangalore</option>
+                            <option value="Incture Technologies,Bangalore.">Incture Technologies,Bangalore.</option>
+                            <option value="Incture Technologies, Bangalore">Incture Technologies, Bangalore</option>
+                            <option value="Intellifer System">Intellifer System</option>
+                            <option value="Jungroo">Jungroo</option>
+                            <option value="LatentView Analytics">LatentView Analytics</option>
+                            <option value="LTI Mindtree">LTI Mindtree</option>
+                            <option value="Morgan Staley">Morgan Staley</option>
+                            <option value="Mobicip">Mobicip</option>
+                            <option value="PSG Software Technologies">PSG Software Technologies</option>
+                            <option value="SeyGen">SeyGen</option>
+                            <option value="Societe Generale">Societe Generale</option>
+                            <option value="Softworth Solutions">Softworth Solutions</option>
+                            <option value="VISA">VISA</option>
+                            <option value="ZF-WABCO">ZF-WABCO</option>
+                            <option value="zoho">zoho</option>
+        
+        
+                          </select>
                         </div>
                       </div>
                     </div>
                     <div class="row">
                       <div class="col-md-6">
+                        <div class="form-group">
+                          <label for="form_email">If others</label>
+                          <input id="form_email" type="text" name="company_name" class="form-control"
+                            placeholder="Company Name" data-error="Valid email is required.">
+
+                        </div>
                         <div class="form-group">
                           <label for="form_email">No of Rounds</label>
                           <input id="form_email" type="number" name="rounds" class="form-control"
@@ -187,7 +280,7 @@
                         <div class="form-group">
                           <label for="form_message">Experience *</label>
                           <textarea id="form_message" name="exp" class="form-control"
-                            placeholder="Write your message here." rows="4" required="required"
+                            placeholder="Share your experience here." rows="4" required="required"
                             data-error="Please, leave us a message."></textarea>
                         </div>
 
