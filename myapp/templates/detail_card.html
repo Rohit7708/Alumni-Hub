@@ -181,8 +181,12 @@
           <div class="col-lg-4">
             <div class="card mb-4">
               <div class="card-body text-center">
-                <img src="{{img.image.url}}" alt="avatar"
-                  class="rounded-circle img-fluid" style="width: 150px;">
+                 {% if img.image.url %}
+                  <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                  {% else %}
+                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                    style="width: 150px;">
+                  {% endif %}
                 <h5 class="my-3"></h5>
                 <p class="text-muted mb-1"><b>{{roll}}</b></p>
                 <p class="text-muted mb-4"><b>{{firstname}} {{lastname}}</b></p>

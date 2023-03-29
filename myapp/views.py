@@ -177,10 +177,11 @@ def update_profile(request,session_id):
             oemail=request.POST.get('oemail')
             department=request.POST.get('department')
             workingat=request.POST.get('workingat')
-            data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat}
+            designation=request.POST.get('designation')
+            data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat,'designation':designation}
             database.child("users").child(session_id).child("details").update(data)
             timestamp = timezone.now()
-            last_update={'timestamp':timestamp,'pemail':pemail}
+            last_update={'timestamp':str(timestamp),'pemail':pemail}
             database.child("last_update").child(session_id).child("details").set(last_update)
             try:
                 img = UserImage.objects.get(user_id=session_id)
@@ -221,7 +222,7 @@ def alumnilist(request,session_id):
     return render(request,"alumni_list.html",context)
 
 
-def notification_detail_student(request,not_id,session_id,title,startdate,enddate,description):
+def notification_detail_student(request,session_id,not_id,title,startdate,enddate,description):
     attachment=notification_upload.objects.get(not_id=not_id)
     print(not_id)
     print(session_id)
@@ -237,7 +238,7 @@ def notification_history(request,session_id):
         att=request.POST.get('attachment')
         startdate=request.POST.get('startdate')
         enddate=request.POST.get('enddate')
-        now = datetime.now()
+        now = datetime.datetime.now()
         current_time = now.strftime("%H:%M:%S")
         today = timezone.now().timestamp()
         notification_id = uuid.uuid4()
@@ -401,19 +402,19 @@ def job_details(request,session_id,profile,rounds,description,interview_date,att
     return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
 def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
+    # res= database.child("users").child(session_id).child("details").get()
+    # a= res.val()
+    # firstname=a['firstname']
+    # lastname=a['lastname']
+    # name=firstname+lastname
     
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
+    # try:
+    #     user_img = UserImage.objects.get(user_id=session_id)
+    # except ObjectDoesNotExist:
+    #     user_img = None
         
 
-    context={'img':img,'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'name':name}
+    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id}
     return render(request,"detail_card.html",context)
 
 def interview_experience(request,session_id):
@@ -700,7 +701,7 @@ def alumni_notification(request,session_id):
         startdate=request.POST.get('startdate')
         enddate=request.POST.get('enddate')
         print(att)
-        now = datetime.now()
+        now = datetime.datetime.now()
         current_time = now.strftime("%H:%M:%S")
         today = timezone.now().timestamp()
         notification_id = uuid.uuid4()
@@ -740,7 +741,8 @@ def alumni_notification(request,session_id):
     else:
         Message="No events"
         print(Message)
-
+    print("hello")
+    print(not_list)
     if status is not None:
         for i in status.keys():
             notification_details = database.child("event_notification").child(i).child("details").get().val()
@@ -922,7 +924,7 @@ def alumni_updateprofile(request,session_id):
             data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat}
             database.child("users").child(session_id).child("details").update(data)
             timestamp = timezone.now()
-            last_update={'timestamp':timestamp,'pemail':pemail}
+            last_update={'timestamp':str(timestamp),'pemail':pemail}
             database.child("last_update").child(session_id).child("details").set(last_update)
             try:
                 img = UserImage.objects.get(user_id=session_id)
@@ -1224,6 +1226,22 @@ def f_logout(request):
     return render(request,"faculty/faculy_login.html")
 
 def faculty_mainpage(request,uid):
+    points_list=[]
+    pts=database.child("points").get().val()
+    if pts is not None:
+        for i in pts.keys():
+            data=database.child("users").child(i).get().val()
+            roll=data["details"]["roll"]
+            name=data["details"]["firstname"]
+            role=data["details"]["role"]
+            points=pts[i]["point"]
+            point_data = {"roll": roll, "name": name, "role": role, "points": points}  # create a dictionary with roll, name, role, and points
+            points_list.append(point_data)  # append the dictionary to points_lis
+    
+
+    
+
+    sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
 
     res= database.child("faculty").child(uid).child("details").get()
     a= res.val()
@@ -1233,7 +1251,7 @@ def faculty_mainpage(request,uid):
         img = UserImage.objects.get(user_id=uid)
     except ObjectDoesNotExist:
         img=None
-    context={'uid':uid,'name':name,'img':img}
+    context={'uid':uid,'name':name,'img':img,'point':sorted_points_list}
     return render(request,"faculty/faculty_mainpage.html",context)
 
 def student_details(request,uid):
