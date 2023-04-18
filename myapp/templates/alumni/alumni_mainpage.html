@@ -1,6 +1,6 @@
 {% if message %}
 <script>
-	alert('{{ message }}');
+  alert('{{ message }}');
 </script>
 {% endif %}
 <!doctype html>
@@ -36,33 +36,43 @@
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
               {% if img.image.url %}
-              <img src="{{img.image.url}}" width="50"
-              class="rounded-circle mr-3">
-                  {% else %}
-                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
-                  class="rounded-circle mr-3">
-                  {% endif %}
+              <img src="{{img.image.url}}" width="50" class="rounded-circle mr-3">
+              {% else %}
+              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg"
+                alt="face icon" width="50" class="rounded-circle mr-3">
+              {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
               <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
-              <li class="nav-item"><a href="{% url 'students_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                    class="fas fa-user text-light fa-lg mr-3"></i>Students List</a></li>
-              <li class="nav-item"><a href="{% url 'alumni_notification' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                    class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
+              <li class="nav-item"><a href="{% url 'students_list' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-user text-light fa-lg mr-3"></i>Students
+                  List</a></li>
+              {% if unseen_count > 0 %}
+
+              <li class="nav-item blink"><a href="{% url 'notification_history' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                  Events</a></li>
+              {% else %}
+              <li class="nav-item"><a href="{% url 'notification_history' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                  Events</a></li>
+              {% endif %}
               <li class="nav-item"><a href="{% url 'job_post' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
               <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-              <li class="nav-item"><a href="{% url 'a_interview_exp' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                    class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-                    <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i 
-                      class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-              <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                    class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
-              
-             </ul>
+              <li class="nav-item"><a href="{% url 'a_interview_exp' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-user text-light fa-lg mr-3"></i>Interview
+                  Experience</a></li>
+              <li class="nav-item"><a href="{% url 'category_a' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
+              <li class="nav-item"><a href="{% url 'alumni_updateprofile' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-id-card text-light fa-lg mr-3"></i>My
+                  Profile</a></li>
+
+            </ul>
           </div>
           <!------End of Sidebar--->
 
@@ -70,7 +80,7 @@
           <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
             <div class="row align-items-center">
               <div class="col-md-4">
-                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+                <h4 class="text-light text-uppercase mb-0">AlumniHub</h4>
               </div>
               <div class="col-md-5">
 
@@ -96,7 +106,7 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
@@ -106,7 +116,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'alumni_logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -121,7 +131,8 @@
           <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
             <br>
             <br>
-
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event
+                  and News Posts</b></span></marquee>
             <h3 class="text-muted text-center mb-3">Top 10 Creds</h3>
 
             <table class="table">
@@ -154,67 +165,93 @@
 
 
 
-    <!------Pagination--->
+  <!------Pagination--->
 
-    <!------End of Footer--->
-
-
+  <!------End of Footer--->
 
 
 
-    <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js"
-      integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo"
-      crossorigin="anonymous"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"
-      integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49"
-      crossorigin="anonymous"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/js/bootstrap.min.js"
-      integrity="sha384-ChfqqxuZUCnJSK3+MXmPNIyE6ZbWh2IMqE241rYiqJxyMiZ6OW/JmZQ5stwEULTy"
-      crossorigin="anonymous"></script>
-    <script src="script.js"></script>
+
+
+  <script src="https://code.jquery.com/jquery-3.3.1.slim.min.js"
+    integrity="sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo"
+    crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"
+    integrity="sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49"
+    crossorigin="anonymous"></script>
+  <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.1.3/js/bootstrap.min.js"
+    integrity="sha384-ChfqqxuZUCnJSK3+MXmPNIyE6ZbWh2IMqE241rYiqJxyMiZ6OW/JmZQ5stwEULTy"
+    crossorigin="anonymous"></script>
+  <script src="script.js"></script>
 </body>
 <style>
+  .marquee-highlight {
+    background-color: red;
+    color: white;
+    padding: 5px;
+  }
+
+  /* Define the fade-in animation */
   @keyframes fadeIn {
-      from {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  /* Apply the fade-in animation to table rows */
+  table tr {
+    animation: fadeIn 0.5s ease-out;
+  }
+
+  .table-container {
+    opacity: 0;
+    transform: translateX(-100%);
+    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+  }
+
+  .table-container.show {
+    opacity: 1;
+    transform: none;
+  }
+
+  .nav-item.blink {
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      50% {
         opacity: 0;
       }
-
-      to {
-        opacity: 1;
-      }
     }
+  table {
+    background: linear-gradient(to bottom, #343a40, #1d2124);
+    color: #f8f9fa;
+  }
 
-    /* Apply the fade-in animation to table rows */
-    table tr {
-      animation: fadeIn 0.5s ease-out;
-    }
+  /* Style the table header */
+  th {
+    background-color: #adb5bd;
+    color: #212529;
+  }
 
-    .table-container {
-      opacity: 0;
-      transform: translateX(-100%);
-      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
-    }
-
-    .table-container.show {
-      opacity: 1;
-      transform: none;
-    }
-
-    table {
-      background: linear-gradient(to bottom, #343a40, #1d2124);
-      color: #f8f9fa;
-    }
-
-    /* Style the table header */
-    th {
-      background-color: #adb5bd;
-      color: #212529;
-    }
-
-    /* Style the table rows */
-    tr {
-      background-color: #6c757d;
-    }
+  /* Style the table rows */
+  tr {
+    background-color: #6c757d;
+  }
 
   body {
     font-family: 'Montserrat', sans-serif;
@@ -331,6 +368,21 @@
   }
 
   /* End of Task-list */
+  body {
+    animation-name: fadeIn;
+    animation-duration: 2s;
+    animation-iteration-count: 1;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
 </style>
 <script>
   $(document).ready(function () {

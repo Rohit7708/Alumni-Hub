@@ -50,7 +50,6 @@
       window.location.href = "/logout";
       fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
       clearInterval(interval)
-      return "are u sure";
 
     };
     window.addEventListener("unload", () => {
@@ -91,8 +90,13 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
+              {% if img.image.url %}
+                <img src="{{img.image.url}}" width="50"
                 class="rounded-circle mr-3">
+                    {% else %}
+                    <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                    class="rounded-circle mr-3">
+                    {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
@@ -160,7 +164,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -450,6 +454,21 @@
                   margin-left: 10px;
                   margin-right: 10px;
                 }
+                body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
               </style>
               <script>
                 $(document).ready(function () {

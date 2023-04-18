@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
-  <title></title>
+  <title>Profile</title>
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
   <script>
@@ -45,7 +45,7 @@
       window.location.href = "/logout";
       fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
       clearInterval(interval)
-      return "are u sure";
+      
 
     };
   window.addEventListener("unload", () => {
@@ -86,8 +86,13 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
+              {% if img.image.url %}
+                <img src="{{img.image.url}}" width="50"
                 class="rounded-circle mr-3">
+                    {% else %}
+                    <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                    class="rounded-circle mr-3">
+                    {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
@@ -144,7 +149,7 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
@@ -154,7 +159,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -181,8 +186,8 @@
           <div class="col-lg-4">
             <div class="card mb-4">
               <div class="card-body text-center">
-                 {% if img.image.url %}
-                  <img src="{{ img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                 {% if user_img.image.url %}
+                  <img src="{{ user_img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
                   {% else %}
                   <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
                     style="width: 150px;">
@@ -207,7 +212,7 @@
                     <p class="mb-0">Working At</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0"></p>
+                    <p class="text-muted mb-0">Mindtree</p>
                   </div>
                 </div>
                 <hr>
@@ -216,7 +221,7 @@
                     <p class="mb-0">Designation</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0"></p>
+                    <p class="text-muted mb-0">Graduate Engineer Trainee</p>
                   </div>
                 </div>
                 <hr>
@@ -253,7 +258,7 @@
                     <p class="mb-0">Phone</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0"></p>
+                    <p class="text-muted mb-0">{{phone}}</p>
                   </div>
                 </div>
                 <hr>
@@ -405,6 +410,23 @@
   }
 
   /* End of Task-list */
+
+
+  body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 </style>
 <script>
   $(document).ready(function () {

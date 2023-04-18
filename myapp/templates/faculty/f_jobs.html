@@ -39,7 +39,7 @@
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
-              <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i
+              <li class="nav-item"><a href="{% url 'faculty_mainpage' uid %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
               <li class="nav-item"><a href="{% url 'student_detail' uid %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-user text-light fa-lg mr-3"></i>Students / Alumni Record</a></li>
@@ -285,6 +285,21 @@
   }
 
   /* End of Task-list */
+  body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 </style>
 <script>
   $(document).ready(function () {

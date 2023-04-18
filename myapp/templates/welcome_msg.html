@@ -5,33 +5,33 @@
 {% endif %}
 <!doctype html>
 <html lang="en">
-  <script type="module">
-    // Import the functions you need from the SDKs you need
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js";
-    // TODO: Add SDKs for Firebase products that you want to use
-    // https://firebase.google.com/docs/web/setup#available-libraries
-  
-    // Your web app's Firebase configuration
-    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
-    const firebaseConfig = {
-      apiKey: "AIzaSyDVXhouxFLB3wvUrXzkYS0lasnppSijJjU",
-      authDomain: "myfirst-f209c.firebaseapp.com",
-      databaseURL: "https://myfirst-f209c-default-rtdb.firebaseio.com",
-      projectId: "myfirst-f209c",
-      storageBucket: "myfirst-f209c.appspot.com",
-      messagingSenderId: "1083995112715",
-      appId: "1:1083995112715:web:4d8b25edd10e5d2a024e0e",
-      measurementId: "G-FJ3CW3KRMS"
-    };
-  
-    // Initialize Firebase
-    
-    firebase.initializeApp(firebaseConfig);
+<script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/9.17.2/firebase-analytics.js";
+  // TODO: Add SDKs for Firebase products that you want to use
+  // https://firebase.google.com/docs/web/setup#available-libraries
 
-// Get a reference to the Firebase Realtime Database
-    var database = firebase.database();
-  </script>
+  // Your web app's Firebase configuration
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  const firebaseConfig = {
+    apiKey: "AIzaSyDVXhouxFLB3wvUrXzkYS0lasnppSijJjU",
+    authDomain: "myfirst-f209c.firebaseapp.com",
+    databaseURL: "https://myfirst-f209c-default-rtdb.firebaseio.com",
+    projectId: "myfirst-f209c",
+    storageBucket: "myfirst-f209c.appspot.com",
+    messagingSenderId: "1083995112715",
+    appId: "1:1083995112715:web:4d8b25edd10e5d2a024e0e",
+    measurementId: "G-FJ3CW3KRMS"
+  };
+
+  // Initialize Firebase
+
+  firebase.initializeApp(firebaseConfig);
+
+  // Get a reference to the Firebase Realtime Database
+  var database = firebase.database();
+</script>
 
 <head>
   <meta charset="utf-8">
@@ -43,14 +43,14 @@
     integrity="sha384-hWVjflwFxL6sNzntih27bfxkr27PmbbK/iSvJ+a4+0owXq79v+lsFkW54bOGbiDQ" crossorigin="anonymous">
   <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  
 
 
-  <title></title>
+
+  <title>Home</title>
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
   <script>
-    
+
     var sessionTimeout = 600000 // 20 seconds in milliseconds
     var lastActivity = new Date().getTime();
     console.log(lastActivity)
@@ -75,33 +75,33 @@
 
     // Handle window unload event to store last activity timestamp
     window.onbeforeunload = function () {
-      var lastloggedin= new Date().getTime();
+      var lastloggedin = new Date().getTime();
       window.location.href = "/logout";
-      fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
+      fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
       clearInterval(interval)
-      return "are u sure";
+
 
     };
-  window.addEventListener("unload", () => {
-  alert("CLOSING WINDOW");
-  
+    window.addEventListener("unload", () => {
+      alert("CLOSING WINDOW");
 
-  // Make a POST request to the logout view using AJAX
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", "/logout/");
-  xhr.setRequestHeader("Content-Type", "application/json");
-  xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
-  xhr.onload = () => {
-    // Handle the response from the server
-    if (xhr.status === 200) {
-      // Redirect the user to the login page
-      window.location.href = "/login/";
-    } else {
-      console.error("Logout failed:", xhr.statusText);
-    }
-  };
-  xhr.send(JSON.stringify({}));
-});
+
+      // Make a POST request to the logout view using AJAX
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/logout/");
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
+      xhr.onload = () => {
+        // Handle the response from the server
+        if (xhr.status === 200) {
+          // Redirect the user to the login page
+          window.location.href = "/login/";
+        } else {
+          console.error("Logout failed:", xhr.statusText);
+        }
+      };
+      xhr.send(JSON.stringify({}));
+    });
 
 
     // Check for last activity timestamp on page load
@@ -133,8 +133,12 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
-               class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50" class="rounded-circle mr-3">
+              {% else %}
+              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg"
+                alt="face icon" width="50" class="rounded-circle mr-3">
+              {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
@@ -142,9 +146,17 @@
                     class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
               <li class="nav-item"><a href="{% url 'alumni_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-user text-light fa-lg mr-3"></i>Alumni / Students Records</a></li>
-              <li class="nav-item"><a href="{% url 'notification_history' session_id %}"
+              {% if unseen_count > 0 %}
+              
+              <li class="nav-item blink"><a href="{% url 'notification_history' session_id %}"
                   class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
                   Events</a></li>
+              {% else %}
+              <li class="nav-item"><a href="{% url 'notification_history' session_id %}"
+                class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                Events</a></li>
+              {% endif %}
+
               <li class="nav-item"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
               <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
@@ -167,11 +179,9 @@
           <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
             <div class="row align-items-center">
               <div class="col-md-4">
-                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+                <h4 class="text-light text-uppercase mb-0">AlumniHub</h4>
               </div>
               <div class="col-md-5">
-
-
               </div>
               <div class="col-md-3">
                 <ul class="navbar-nav">
@@ -193,17 +203,20 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
         </div>
+
+
         <div class="modal-body">
-          Log out
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
+
+
         </div>
       </div>
     </div>
@@ -218,7 +231,7 @@
           <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
             <br>
             <br>
-
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event and News Posts</b></span></marquee>
             <h3 class="text-muted text-center mb-3">Top 10 Creds</h3>
 
             <table class="table">
@@ -255,6 +268,11 @@
   <!------End of Footer--->
 
   <style>
+    .marquee-highlight {
+    background-color: red;
+    color: white;
+    padding: 5px;
+    }
     /* Define the fade-in animation */
     @keyframes fadeIn {
       from {
@@ -296,6 +314,33 @@
     /* Style the table rows */
     tr {
       background-color: #6c757d;
+    }
+
+
+    body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
+
+    .nav-item.blink {
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
     }
   </style>
   <script>

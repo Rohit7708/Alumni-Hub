@@ -175,6 +175,38 @@
   <script src="script.js"></script>
 </body>
 <style>
+      /* Apply the fade-in animation to table rows */
+      table tr {
+      animation: fadeIn 0.5s ease-out;
+    }
+
+    .table-container {
+      opacity: 0;
+      transform: translateX(-100%);
+      transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    }
+
+    .table-container.show {
+      opacity: 1;
+      transform: none;
+    }
+
+    table {
+      background: linear-gradient(to bottom, #343a40, #1d2124);
+      color: #f8f9fa;
+    }
+
+    /* Style the table header */
+    th {
+      background-color: #adb5bd;
+      color: #212529;
+    }
+
+    /* Style the table rows */
+    tr {
+      background-color: #6c757d;
+    }
+
   body {
     font-family: 'Montserrat', sans-serif;
     background-color: #eee;
@@ -290,6 +322,21 @@
   }
 
   /* End of Task-list */
+  body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 </style>
 <script>
   $(document).ready(function () {

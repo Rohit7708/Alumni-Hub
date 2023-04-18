@@ -235,6 +235,21 @@ and main content of the page -->
     .bg-light {
       background-color: #f8f9fa;
     }
+    body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
   </style>
   <script>
     const post_quiz=document.querySelector('.postquiz')

@@ -43,7 +43,7 @@ def send_inactive_user_emails():
         msg['subject']='We Miss You! Log in to our AlumniHub'
         msg['form']=EMAIL_ADDRESS
         msg['To']=mail_id
-        msg.set_content('Dear [User],Its been a while since you last logged into our website, and we miss seeing you around! We hope everything is going well for you. We wanted to remind you that youre always welcome on our AlumniHub, where you can reconnect with old classmates, discover new opportunities, and stay up-to-date on the latest alumni news and events.So why not log in today and see whats new? Wed love to hear from you and catch up on everything thats been happening in your life. \n Best regards,[AlumniHub Team]')
+        msg.set_content('Dear [User], We wanted to remind you about the importance of keeping your alumni profile up to date. By updating your profile, you can stay connected with old classmates.\n If you have updated your profile kindly ignore it.\n Best Regards \n AlumniHub Team.')
         
         with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
                 smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)

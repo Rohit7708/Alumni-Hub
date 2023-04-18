@@ -9,11 +9,11 @@
     <title>AlumniHub - Let's Get Connected</title>
     <style>
       
-      body {
+      /* body {
           margin:0;
           padding:0;
           font-family: sans-serif;
-          background: url('https://media.istockphoto.com/id/1447169162/photo/connected-lines-and-dots-on-dark-blue-background.jpg?b=1&s=170667a&w=0&k=20&c=A1xvlCqmmmXJJu0Fve7n0dZwNkFoZNEk-_3bpUkTazY=') no-repeat center center fixed;
+          background: url('https://media.istockphoto.com/id/1127115457/photo/black-hat-of-the-graduates-floating-in-the-sky.jpg?s=612x612&w=0&k=20&c=J_Hv0Lo4MAkJTygHEMZU70WqbiLaNG7HWPVJGf8Yq1g=');
           -webkit-background-size: cover;
           -moz-background-size: cover;
           -o-background-size: cover;
@@ -24,15 +24,64 @@
           margin: auto;
           margin-top: 50px;
           text-align: center;
-      }
+      } */
+      
+.flex-group {
+  display: flex;
+  
+  align-items: center;
+  gap: 3rem;
+}
+
+.section-four p {
+  margin-bottom: 2rem;
+}
+
+.section-four-btn {
+  margin-bottom: rem;
+}
+
+.animated-heading {
+        animation: slide-in-left 1s ease;
+    }
+    
+    @keyframes slide-in-left {
+        0% {
+            transform: translateX(-100%);
+            opacity: 0;
+        }
+        100% {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    body {
+	background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+	background-size: 400% 400%;
+	animation: gradient 15s ease infinite;
+	height: 100vh;
+}
+
+@keyframes gradient {
+	0% {
+		background-position: 0% 50%;
+	}
+	50% {
+		background-position: 100% 50%;
+	}
+	100% {
+		background-position: 0% 50%;
+	}
+}
+
         
     </style>
 
 
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg bg-warning">
-        <a class="navbar-brand" href="#">AlumniHub - Let's Get Connected</a>
+    <nav class="navbar navbar-expand-lg bg-dark">
+        <a class="navbar-brand" href="#"><h4 class="animated-heading" style="color: aliceblue;"><b>AlumniHub - Let's Get Connected</b></h4></a>
         <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
           <span class="navbar-toggler-icon"></span>
         </button>
@@ -40,26 +89,40 @@
       <br>
       <br>
       <br>
-      <div class="profile mx-auto">
-        <div class="container pt-6">
-          <div class="row justify-content-center">
-            <div class="col-sm-4">
-              <div class="card">
-                <a href="{% url 'alumni_login' %}" class="btn btn-primary btn-lg">Alumni</a>
-              </div>
-            </div>
-            <div class="col-sm-4">
-              <div class="card">
-                <a href="{% url 'login' %}" class="btn btn-primary btn-lg">Student</a>
-              </div>
-            </div>
-            <div class="col-sm-4">
-              <div class="card">
-                <a href="{% url 'faculty_signIn' %}" class="btn btn-primary btn-lg">Faculty</a>
+      <section class="section-four">
+        <div class="flex-group">
+          <div>
+            <img src='https://media.istockphoto.com/id/1175414396/photo/large-group-of-happy-college-students-celebrating-their-graduation-day-outdoors.jpg?s=612x612&w=0&k=20&c=TapPl6OrS1_4B4itG9i5CN5_DkltWz-OCT0hMOWIccw='>
+          </div>
+          <div class="content-container">
+            <h1 style="text-align: center; color: #ffffff; font-size: 40px; text-shadow: 2px 2px #ccc;">Once an Alum, Always a Member of Our Family</h1><br>
+            
+            <center><h3>Continue As</h3></center>
+            <div class="profile mx-auto">
+              <div class="container pt-6">
+                <div class="row justify-content-center">
+                  <div class="col-sm-4">
+                    <div class="card">
+                      <a href="{% url 'alumni_login' %}" class="btn btn-primary">Alumni</a>
+                    </div>
+                  </div>
+                  <div class="col-sm-4">
+                    <div class="card">
+                      <a href="{% url 'login' %}" class="btn btn-primary">Student</a>
+                    </div>
+                  </div>
+                  <div class="col-sm-4">
+                    <div class="card">
+                      <a href="{% url 'faculty_signIn' %}" class="btn btn-primary">Faculty</a>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
+  
+  
 </body>
 </html>

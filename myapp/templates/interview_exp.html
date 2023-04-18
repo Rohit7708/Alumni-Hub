@@ -50,7 +50,6 @@
       window.location.href = "/logout";
       fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
       clearInterval(interval)
-      return "are u sure";
 
     };
   window.addEventListener("unload", () => {
@@ -158,7 +157,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -489,6 +488,21 @@
     margin-left: 10px;
     margin-right: 10px;
   }
+  body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 </style>
 <script>
   $(document).ready(function () {

@@ -76,14 +76,13 @@ def postsignIn(request):
     
     return render(request,"Home.html",{"email":email})
  
-def logout(request):
-
+def logout(request,session_id):
+   
     timestamp = timezone.now()
-    user_id= request.session['uid']
-    database.child("last_login").child(user_id).child("time").set(str(timestamp))
+    database.child("last_login").child(session_id).child("time").set(str(timestamp))
+    request.session.flush()
+    return redirect("login")
     
-    
-    return render(request,"login.html")
  
 def signUp(request):
     return render(request,"signUp.html")
@@ -132,11 +131,6 @@ def welcome(request,session_id):
     firstname=a['firstname']
     lastname=a['lastname']
     name=firstname+lastname
-
-    
-
-    
-
     sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
     print(sorted_points_list)
     try:
@@ -145,11 +139,15 @@ def welcome(request,session_id):
     # Handle the case where the object does not exist
     # For example, you can set img to None or return an error message
         img = None
-    print(request.session['uid'])
-    if request.session['uid'] is None:
-        print("success")
 
-    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img}
+    unseen_count=int(0)
+    status=database.child("view_status").child(session_id).child("notification").get().val() 
+    for i in status.keys():
+       if status[i]['status']['isopen'] == False:
+            unseen_count+=1
+            
+    print("unseen_count",unseen_count)
+    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img,'unseen_count':unseen_count}
 
     return render(request,"welcome_msg.html",context)
 
@@ -194,6 +192,7 @@ def update_profile(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
+
     context={'session_id':session_id,'details':result,'img':img,'name':name}
     return render(request,"update_profile.html",context)
 
@@ -204,6 +203,7 @@ def alumnilist(request,session_id):
     lastname=a['lastname']
     name=firstname+lastname
     final_list=[]
+    batch="None"
     if request.method=="POST":
         batch=request.POST.get('batch')
         
@@ -211,14 +211,14 @@ def alumnilist(request,session_id):
         for i in result.keys():
             if result[i]['details']['batch'] == batch:
                 final_list.append(result[i]['details'])
+    print(final_list)
 
     not_list = sorted(final_list,key= lambda x : x["roll"])
     try:
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
-        
-    context={'session_id':session_id,'final':not_list,'name':name,'img':img}   
+    context={'session_id':session_id,'final':not_list,'name':name,'img':img,'batch':batch}   
     return render(request,"alumni_list.html",context)
 
 
@@ -228,10 +228,13 @@ def notification_detail_student(request,session_id,not_id,title,startdate,enddat
     print(session_id)
     update_status=database.child("view_status").child(session_id).child("notification").child(not_id).child("status").update({'isopen':True})
     context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
+    if request.session['uid'] is None:
+        return redirect('login')
     return render(request,"st_notification_detail.html",context)
 
 def notification_history(request,session_id):
     mail_list=["21mx123@psgtech.ac.in"]
+    Message="None"
     if request.method=="POST": 
         title=request.POST.get('title')
         des=request.POST.get('des')
@@ -272,6 +275,8 @@ def notification_history(request,session_id):
                 smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
                 smtp.send_message(msg)
                 print("msg sent")
+            Message="Event / News has been successfully Posted"
+            
     
     status=database.child("view_status").child(session_id).child("notification").get().val() 
 
@@ -301,7 +306,7 @@ def notification_history(request,session_id):
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "faculty"):
+            if(events[i]['details']['notification_pushedby'] == "student"):
                 st_notificataion_list.append(events[i]['details'])
                 
         print(st_notificataion_list)
@@ -367,9 +372,11 @@ def notification_history(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
-
+        
+    total_count=st_not_count+fl_not_count+al_not_count
+    print(total_count)
     context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,
-    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'img':img,'name':name}
+    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'total_count':total_count,'img':img,'name':name,'messages':Message}
     return render(request,"notification_history.html",context)
 
 def jobs(request,session_id):
@@ -393,28 +400,41 @@ def jobs(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
-
+    if request.session['uid'] is None:
+        return redirect('login')
     context={'session_id':session_id,'job_list':job_list,'name':name,'img':img}
     return render(request,"jobs.html",context)
 
 def job_details(request,session_id,profile,rounds,description,interview_date,attachment):
-    
+    if request.session['uid'] is None:
+        return redirect('login')
     return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
 def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
-    # res= database.child("users").child(session_id).child("details").get()
-    # a= res.val()
-    # firstname=a['firstname']
-    # lastname=a['lastname']
-    # name=firstname+lastname
-    
-    # try:
-    #     user_img = UserImage.objects.get(user_id=session_id)
-    # except ObjectDoesNotExist:
-    #     user_img = None
-        
+    res= database.child("users").child(session_id).child("details").get()
+    a= res.val()
+    first=a['firstname']
+    last=a['lastname']
+    name=first+last
 
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id}
+    res= database.child("users").get().val()
+    id=None
+    for i in res.keys():
+        if res[i]['details']['roll']==roll:
+            id=i
+
+    try:
+        user_img = UserImage.objects.get(user_id=id)
+    except ObjectDoesNotExist:
+        user_img = None
+    
+    try:
+        img = UserImage.objects.get(user_id=session_id)
+    except ObjectDoesNotExist:
+        img = None
+        
+   
+    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
     return render(request,"detail_card.html",context)
 
 def interview_experience(request,session_id):
@@ -465,12 +485,12 @@ def interview_experience(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
-    
 
     context={'session_id':session_id,'name':name,'img':img}
     return render(request,'interview_exp.html',context)
 
 def company_submit(request,session_id):
+
 
     int_exp_list=[]
     co_list=[]
@@ -565,8 +585,16 @@ def alumni_postsignup(request):
     except:
         return redirect('alumni_signup')
 
-
+ 
     return render(request,'alumni_login.html')
+
+def alumni_logout(request,session_id):
+    timestamp = timezone.now()
+    database.child("last_login").child(session_id).child("time").set(str(timestamp))
+    request.session.flush()
+    return redirect("alumni_login")
+
+
 
 def alumni_mainpage(request,session_id):
     points_list=[]
@@ -591,12 +619,18 @@ def alumni_mainpage(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img=None
+
+    unseen_count=int(0)
+    status=database.child("view_status").child(session_id).child("notification").get().val() 
+    for i in status.keys():
+       if status[i]['status']['isopen'] == False:
+            unseen_count+=1
    
 
     sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
     print(sorted_points_list)
 
-    context={'session_id':session_id,'points_list':sorted_points_list,'img':img,'name':name}
+    context={'session_id':session_id,'points_list':sorted_points_list,'img':img,'name':name,'unseen_count':unseen_count}
     return render(request,'alumni/alumni_mainpage.html',context)
 
 def a_interview_experience(request,session_id):
@@ -757,7 +791,7 @@ def alumni_notification(request,session_id):
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "faculty"):
+            if(events[i]['details']['notification_pushedby'] == "student"):
                 st_notificataion_list.append(events[i]['details'])
                 
         print(st_notificataion_list)
@@ -863,16 +897,26 @@ def alumni_detailcard(request,session_id,roll,firstname,lastname,batch,oemail,pe
     print(phone)
     res= database.child("users").child(session_id).child("details").get()
     a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
+    first=a['firstname']
+    last=a['lastname']
+    name=first+last
     print(name)
+    res= database.child("users").get().val()
+    id=None
+    for i in res.keys():
+        if res[i]['details']['roll']==roll:
+            id=i
+
+    try:
+        user_img = UserImage.objects.get(user_id=id)
+    except ObjectDoesNotExist:
+        user_img = None
     try:
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img=None
 
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name}
+    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
     return render(request,"alumni/alumni_detailcard.html",context)
 
 def alumni_profile(request,session_id):
@@ -1061,8 +1105,23 @@ def room(request,session_id,sender,receiver):
     return HttpResponse("Done")
 
 def chat(request,session_id,sender,receiver):
+    receiver_id=None
+    receiver_name=None
+    user_information=database.child("users").get().val()
+    for i in user_information.keys():
+        if user_information[i]["details"]["roll"]==receiver:
+            receiver_id=i
+            firstname=user_information[i]["details"]["firstname"]
+            lastname=user_information[i]["details"]["lastname"]
+            receiver_name=firstname+lastname
+
+    try:
+        img = UserImage.objects.get(user_id=receiver_id)
+    except ObjectDoesNotExist:
+        img = None
+
     
-    context={'session_id':session_id,'sender':sender,'receiver':receiver}
+    context={'session_id':session_id,'sender':sender,'receiver':receiver,'img':img,'receiver_name':receiver_name}
     return render(request,"chat/chat.html",context)
 import datetime
 def send(request):
@@ -1097,10 +1156,12 @@ def job_post(request,session_id):
     sender=None
     rollnumber=None
     result=database.child("users").get().val()
-    # for i in result.keys():
-    #     if(i == session_id):
-            # sender=result[i]["details"]["username"]
-            # rollnumber=result[i]["details"]["roll"]
+    for i in result.keys():
+        if(i == session_id):
+            first=result[i]["details"]["firstname"]
+            last=result[i]["details"]["lastname"]
+            sender=first+last
+            rollnumber=result[i]["details"]["roll"]
     if request.method == "POST":
         print("working")
         company_name=request.POST.get('company_name')
@@ -1109,7 +1170,7 @@ def job_post(request,session_id):
         rounds=request.POST.get('rounds')
         interview_date=request.POST.get('interview_date')
         last_date=request.POST.get('last_date')
-        attachment=request.POST.get('attachment')
+        attachment=request.FILES['att']
 
         data={
             'company_name':company_name,
@@ -1127,6 +1188,13 @@ def job_post(request,session_id):
         post_id = uuid.uuid4()
 
         database.child("interview_posts").child(post_id).set(data)
+        status_update=database.child("users").get().val()
+        notification_upload.objects.create(not_id=post_id,attachment=attachment)
+        
+        for i in status_update.keys():
+            if status_update[i]["details"]["role"] == "student":
+                not_details={'isopen':False}
+                notification=database.child("view_interview_post_status").child(i).child("notification").child(post_id).child("status").set(not_details)
 
         mail_list=["21mx123@psgtech.ac.in"]
         # result=database.child("users").get().val()
@@ -1149,11 +1217,6 @@ def job_post(request,session_id):
                 smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
                 smtp.send_message(msg)
                 print("msg sent")
-
-
-
-
-
 
 
     context={'session_id':session_id}
@@ -1343,66 +1406,66 @@ def notifications(request,uid):
     status=database.child("view_status").child(uid).child("notification").get().val() 
 
     not_list=[]
+    al_not_count=int(0)
     event = database.child("event_notification").get().val()
     if event is not None:
         for i in event.keys():
             if(event[i]['details']['notification_pushedby'] == "alumni"):
-                not_list.append(event[i]['details']) 
+                not_list.append(event[i]['details'])
         
     else:
         Message="No events"
         print(Message)
-    al_not_count=int(0)
+
     if status is not None:
         for i in status.keys():
             notification_details = database.child("event_notification").child(i).child("details").get().val()
             if notification_details["notification_pushedby"] == "alumni":
                 if status[i]['status']['isopen'] == False:
                     al_not_count+= int(1)
-    print("count")
-    print(al_not_count)
+        
+        print(al_not_count)
 
+    st_not_count=int(0)
     st_notificataion_list=[]
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
             if(events[i]['details']['notification_pushedby'] == "student"):
-                st_notificataion_list.append(events[i]['details']) 
+                st_notificataion_list.append(events[i]['details'])
+                
+        print(st_notificataion_list)
         
     else:
         message="No Events to Display"
         print(message)
 
-    st_not_count=int(0)
     if status is not None:
         for i in status.keys():
             notification_details = database.child("event_notification").child(i).child("details").get().val()
             if notification_details["notification_pushedby"] == "student":
                 if status[i]['status']['isopen'] == False:
                     st_not_count+= int(1)
-    print("count")
-    print(st_not_count)
+        
+        print(st_not_count)
 
     fl_list=[]
+    fl_not_count=int(0)
     events = database.child("event_notification").get().val()
     if events is not None:
         for i in events.keys():
             if(events[i]['details']['notification_pushedby'] == "faculty"):
                 fl_list.append(events[i]['details'])
-    else:
-        print("None")
-
-    fl_not_count=int(0)
+ 
     if status is not None:
         for i in status.keys():
             notification_details = database.child("event_notification").child(i).child("details").get().val()
             if notification_details["notification_pushedby"] == "faculty":
                 if status[i]['status']['isopen'] == False:
                     fl_not_count+= int(1)
-    print("count")
-    print(fl_not_count)
-
-
+        
+        print(fl_not_count)
+                
     my_list=[]
     my_notification = database.child("event_notification").get().val()
     if my_notification is not None:

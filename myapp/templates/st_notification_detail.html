@@ -61,7 +61,7 @@ body{
     window.location.href = "/logout";
     fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
     clearInterval(interval)
-    return "are u sure";
+    
 
   };
 window.addEventListener("unload", () => {

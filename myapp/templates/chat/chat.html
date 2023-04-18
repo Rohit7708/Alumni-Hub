@@ -24,6 +24,7 @@
         console.log(currentTime)
         var elapsedTime = currentTime - lastActivity;
         console.log(elapsedTime)
+    
         if (elapsedTime > sessionTimeout) {
           alert("Your session has expired. Please log in again.")
           window.location.href = "/logout"; // Redirect to the logout URL
@@ -74,6 +75,7 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
     .chat-window {
       height: 500px;
       overflow-y: scroll;
+      background-image: url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxMSEhUSEhIVFRUXFxUXFxcXFxoXFxcXFRcXFxUXFxcYHSggGBolHRUVITEhJSkrLi4uFx8zODMtNygtLisBCgoKBwcHGg8HDisZFRkrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrK//AABEIATAApgMBIgACEQEDEQH/xAAXAAEBAQEAAAAAAAAAAAAAAAAAAQIH/8QAIBABAQEBAAAHAQEAAAAAAAAAAAERAiExQVFhcYHREv/EABUBAQEAAAAAAAAAAAAAAAAAAAAD/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8A6mzaomonKwwAAoEEqgBhgJqmgIoABCAAoIJi0CqmKCXxFqUA0sICWLDDANTlQAKUDEhpgKYUBdRIuABpgBomguBKAQw0ApKAFIYQEmr5BYCf6VNwnkC0IAKmAAi6CaRfw0DExbUtBcVIoIlqwwE01PJQXExQAwqAoAJJ7EnooAYAAlXQJTBAWxFAUAEAAhqauAKgAhigCfK0CmhoJF1IQFDTAE1YkBYJiggoBhhSAli4lpAXooAUomgshhgACSgun4qABVBIJYoBAAFASwkTnfxQCiaAoAJilAGZWsAKaQCwqVQMAoBioAFpAKKAlCEALAAKQAgFApi6gJigAQwoEKagLYaIC3oKYAKAzasS4vyBgmgFNXDABLAF0AEq0wBDFjQMQWlApgAkUwACVQQhpAIWi6CAWAUpGb/NBtE9F0EtWBoGiRb9AYRFoEKAEMTVA5CRQQDQNFiZ7gQoUFiGFAJRICkoAiwToFISAJTpSAmKIDUCAIBQKAC6mGAGhUBZQwALSQ0EouAAQwBcQASqYBFSKCT3AwDS000CgASAAAAaGF8QDDkBJFwSgWqGgAkgKqUAOg0EaqABYLKCaJPJQTWkoBAwkBLSVQANWAgi4ALrOg0JYAkqpIoBAA0tDQSRfUoAJKtBKsqdRJAWxGgEkW0sUGeWkiWgoaAULACpilAEUADATDVgCLU5WgRCrYBAwgEoi2AEhhoBCUBYIoIBAKACLhAA0LQDQgEEigERQCAAli0AxMWgEVIoICaC6qAEAApBAUomAukEBU6igBSAAJYC0TVBLVUBCgAEoBVSIAolA1ZUICgAqEARaRNBTQgBAAD6UH//2Q==");
       
 
     }
@@ -114,6 +116,26 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
   background: rgb(0, 255, 72);
 }
 
+.msg-text {
+  margin: 10px;
+  padding: 10px;
+  max-width: 75%;
+  word-wrap: break-word;
+  border-radius: 5px;
+}
+
+.msg-text-right {
+  background-color: #dcf8c6;
+  align-self: flex-end;
+}
+
+.msg-text-left {
+  background-color: #fff;
+  align-self: flex-start;
+}
+
+
+
   </style>
 </head>
 
@@ -122,8 +144,14 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
     <div class="row">
       <div class="col-8 offset-2">
         <div class="card">
-          <div class="card-header">
-            <center><b>{{receiver}}</b></center>
+          <div class="card-header bg-success">
+            <b>{% if img.image.url %}
+              <img src="{{img.image.url}}" width="50"
+              class="rounded-circle mr-3">
+                  {% else %}
+                  <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="30"
+                  class="rounded-circle mr-3">
+                  {% endif %}{{receiver}}-{{receiver_name}}</b>
             
           </div>
           <div class="card-body chat-window" id="display">
@@ -151,16 +179,6 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
                 
               
               </form>
-
-            <!-- <form id="post_form">
-              {% csrf_token %}
-              <div class="form-group">
-                <input type="hidden" name="username" id="username" value="{{sender}}">
-                <input type="hidden" name="room_id" id="room_id" value="{{receiver}}">
-                <input type="text" name="message" id="message" required>
-              </div>
-              <input type="submit" name="submit" id="" onclick="newChatMessage()">
-            </form> -->
           </div>
         </div>
       </div>
@@ -170,34 +188,31 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
 </body>
 <script>
 
-  $(document).ready(function () {
-
-    setInterval(function () {
-      $.ajax({
-        type: 'GET',
-        url: "/getMessages/{{receiver}}/{{sender}}/",
-        success: function (response) {
-          console.log(response["message"]);
-          $("#display").empty();
-          for (var key in response["message"]) {
-
-
-          var temp = "<div class='msg-text'><b>" + response["message"][key]["sender"] +"</b>----------" + response["message"][key]["timestamp"] + "<p>" + response["message"][key]["message"] + "</p><span class='time-left'> </span></div>";
-            console.log(response["message"][key]["date"])
-             $("#display").append(temp)     
-             var chatWindow = document.getElementById("display");
-                chatWindow.scrollTop = chatWindow.scrollHeight;        
-          }
-        },
-        error: function (response) {
-          
+$(document).ready(function () {
+  setInterval(function () {
+    $.ajax({
+      type: 'GET',
+      url: "/getMessages/{{receiver}}/{{sender}}/",
+      success: function (response) {
+        console.log(response["message"]);
+        $("#display").empty();
+        for (var key in response["message"]) {
+          var msg = response["message"][key];
+          var isSender = msg.sender === "{{sender}}"; // replace with actual sender ID
+          var alignClass = isSender ? "msg-text-right" : "msg-text-left";
+          var temp = "<div class='msg-text " + alignClass + "'><b>" + msg.sender + "</b>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + msg.timestamp + "<p>" + msg.message + "</p><span class='time-left'></span></div>";
+          $("#display").append(temp);
         }
-        
-      });
-      
-      
-    }, 5000);
-  })
+        var chatWindow = document.getElementById("display");
+        chatWindow.scrollTop = chatWindow.scrollHeight;
+      },
+      error: function (response) {
+        // handle error
+      }
+    });
+  }, 5000);
+});
+
 </script>
 <script type="text/javascript">
   $(document).on('submit', '#post_form', function (e) {

@@ -1,3 +1,11 @@
+{% if messages != "None" %}
+
+<script>
+  alert('{{messages}}');
+</script>
+
+
+{% endif %}
 <!doctype html>
 <html lang="en">
 
@@ -16,7 +24,7 @@
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
   <script>
-    
+
     var sessionTimeout = 600000 // 20 seconds in milliseconds
     var lastActivity = new Date().getTime();
     console.log(lastActivity)
@@ -41,34 +49,33 @@
 
     // Handle window unload event to store last activity timestamp
     window.onbeforeunload = function () {
-      var lastloggedin= new Date().getTime();
+      var lastloggedin = new Date().getTime();
       window.location.href = "/logout";
-      fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
+      fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
       clearInterval(interval)
-      return "are u sure";
 
     };
-  window.addEventListener("unload", () => {
-  alert("CLOSING WINDOW");
-  
+    window.addEventListener("unload", () => {
+      alert("CLOSING WINDOW");
 
-  // Make a POST request to the logout view using AJAX
-  const xhr = new XMLHttpRequest();
-  xhr.open("POST", "/logout/");
-  xhr.setRequestHeader("Content-Type", "application/json");
-  xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
-  xhr.onload = () => {
-    // Handle the response from the server
-    if (xhr.status === 200) {
-      // Redirect the user to the login page
-      window.location.href = "/login/";
-    } else {
-      console.error("Logout failed:", xhr.statusText);
-    }
-  };
-  xhr.send(JSON.stringify({}));
-});
-</script>
+
+      // Make a POST request to the logout view using AJAX
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/logout/");
+      xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
+      xhr.onload = () => {
+        // Handle the response from the server
+        if (xhr.status === 200) {
+          // Redirect the user to the login page
+          window.location.href = "/login/";
+        } else {
+          console.error("Logout failed:", xhr.statusText);
+        }
+      };
+      xhr.send(JSON.stringify({}));
+    });
+  </script>
 </head>
 
 
@@ -87,27 +94,33 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
-                class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50" class="rounded-circle mr-3">
+              {% else %}
+              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg"
+                alt="face icon" width="50" class="rounded-circle mr-3">
+              {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
               <li class="nav-item"><a href="{% url 'welcome' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
-          <li class="nav-item"><a href="{% url 'alumni_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Alumni / Students Records</a></li>
-          <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
-          <li class="nav-item"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
-          <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
-          <li class="nav-item"><a href="{% url 'interview_exp' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
-                <li class="nav-item"><a href="{% url 'category' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                  class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
-          <li class="nav-item"><a href="{% url 'update_profile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+                    class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
+              <li class="nav-item"><a href="{% url 'alumni_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Alumni / Students Records</a></li>
+              <li class="nav-item"><a href="" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-envelope text-light fa-lg mr-3"></i>News and Events</a></li>
+              <li class="nav-item"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
+              <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
+              <li class="nav-item"><a href="{% url 'interview_exp' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-user text-light fa-lg mr-3"></i>Interview
+                  Experience</a></li>
+              <li class="nav-item"><a href="{% url 'category' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
+              <li class="nav-item"><a href="{% url 'update_profile' session_id %}"
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-id-card text-light fa-lg mr-3"></i>Update
+                  Profile</a></li>
 
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>
@@ -118,7 +131,7 @@
           <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
             <div class="row align-items-center">
               <div class="col-md-4">
-                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+                <h4 class="text-light text-uppercase mb-0">AlumniHub</h4>
               </div>
               <div class="col-md-5">
 
@@ -145,17 +158,16 @@
       <div class="modal-dialog">
         <div class="modal-content">
           <div class="modal-header">
-            <h4 class="modal-title">Wat to sign out?</h4>
+            <h4 class="modal-title">Want to sign out?</h4>
             <button type="button" class="close" data-dismiss="modal">&times;
 
             </button>
           </div>
           <div class="modal-body">
-            Log out
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-            <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+            <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
           </div>
         </div>
       </div>
@@ -302,13 +314,14 @@
                   {% for i in fl_notification_list %}
                   <div class="card">
                     <div class="card-header">
-                      Posted on: {{i.date}}        Time: {{i.time}}
+                      Posted on: {{i.date}} Time: {{i.time}}
                     </div>
                     <div class="card-body">
                       <center>
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
-                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}"
+                        class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -341,7 +354,8 @@
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
                       <!-- <p class="card-text">With supporting text below as a natural lead-in to additional content.</p> -->
-                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}"
+                        class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -374,7 +388,8 @@
                         <h5 class="card-title">Title: {{i.title}}</h5>
                       </center>
                       <!-- <p class="card-text">With supporting text below as a natural lead-in to additional content.</p> -->
-                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}" class="btn btn-primary">View more</a>
+                      <a href="{% url 'st_notification_detail' session_id i.id i.title i.startdate i.enddate i.description %}"
+                        class="btn btn-primary">View more</a>
                     </div>
                   </div>
               </div>
@@ -456,27 +471,29 @@
 </body>
 <style>
   .green {
-  background: #26b960;
-}
+    background: #26b960;
+  }
+
   .badge {
-  position: absolute;
-  top: -16px;
-  right: -18px;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  min-width: 38px;
-  height: 38px;
-  padding: 1px 10px 0 10px;
-  border: 3px solid #f4fdff;
-  border-radius: 500px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #fff;
-  text-align: center;
-  z-index: 1;
-  transition: transform 0.15s, background-color 0.5s;
-}
+    position: absolute;
+    top: -16px;
+    right: -18px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    min-width: 38px;
+    height: 38px;
+    padding: 1px 10px 0 10px;
+    border: 3px solid #f4fdff;
+    border-radius: 500px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+    text-align: center;
+    z-index: 1;
+    transition: transform 0.15s, background-color 0.5s;
+  }
+
   body {
     font-family: 'Montserrat', sans-serif;
     background-color: #eee;
@@ -593,7 +610,21 @@
 
   /* End of Task-list */
 
-  
+  body {
+    animation-name: fadeIn;
+    animation-duration: 2s;
+    animation-iteration-count: 1;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
 </style>
 <script>
   $(document).ready(function () {

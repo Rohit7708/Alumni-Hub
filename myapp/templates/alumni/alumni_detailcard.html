@@ -66,7 +66,7 @@
           <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
             <div class="row align-items-center">
               <div class="col-md-4">
-                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+                <h4 class="text-light text-uppercase mb-0">AlumniHub</h4>
               </div>
               <div class="col-md-5">
 
@@ -92,7 +92,7 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
@@ -102,7 +102,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'alumni_logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -119,7 +119,7 @@
             <br>
             <nav aria-label="breadcrumb" class="bg-light rounded-3 p-3 mb-4">
               <ol class="breadcrumb mb-0">
-                <a href="{% url 'alumni_list' session_id %}" class="btn btn-primary">Back</a>
+                <a href="{% url 'students_list' session_id %}" class="btn btn-primary">Back</a>
               </ol>
             </nav>
           </div>
@@ -129,8 +129,12 @@
           <div class="col-lg-4">
             <div class="card mb-4">
               <div class="card-body text-center">
-                <img src="{{img.image.url}}" alt="None"
-                  class="rounded-circle img-fluid" style="width: 150px;">
+                {% if user_img.image.url %}
+                <img src="{{ user_img.image.url }}" alt="avatar" class="rounded-circle img-fluid" style="width: 150px;">
+                {% else %}
+                <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
+                  style="width: 150px;">
+                {% endif %}
                 <h5 class="my-3"></h5>
                 <p class="text-muted mb-1"><b>{{roll}}</b></p>
                 <p class="text-muted mb-4"><b>{{firstname}} {{lastname}}</b></p>
@@ -348,6 +352,21 @@
   }
 
   /* End of Task-list */
+  body {
+    animation-name: fadeIn;
+    animation-duration: 2s;
+    animation-iteration-count: 1;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
 </style>
 <script>
   $(document).ready(function () {

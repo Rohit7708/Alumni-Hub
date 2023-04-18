@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css?family=Montserrat" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 
-  <title></title>
+  <title>Alumni/Students Information</title>
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
   <script>
@@ -45,7 +45,7 @@
       window.location.href = "/logout";
       fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
       clearInterval(interval)
-      return "are u sure";
+      
 
     };
   window.addEventListener("unload", () => {
@@ -86,8 +86,13 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
+              {% if img.image.url %}
+                <img src="{{img.image.url}}" width="50"
                 class="rounded-circle mr-3">
+                    {% else %}
+                    <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="50"
+                    class="rounded-circle mr-3">
+                    {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">
@@ -106,7 +111,7 @@
                 <li class="nav-item"><a href="{% url 'category' session_id %}" class="nav-link text-white p-2 mb-2"><i
                   class="fas fa-user text-light fa-lg mr-3"></i>Quiz</a></li>
           <li class="nav-item"><a href="{% url 'update_profile' session_id %}" class="nav-link text-white p-2 mb-2"><i
-                class="fas fa-id-card text-light fa-lg mr-3"></i>Update Profile</a></li>
+                class="fas fa-id-card text-light fa-lg mr-3"></i>My Profile</a></li>
               <!-- <li class="nav-item"><a href="#" class="nav-link text-white p-2 mb-2"><i class="fas fa-file-alt text-light fa-lg mr-3"></i></a></li> -->
             </ul>
           </div>
@@ -116,7 +121,7 @@
           <div class=" col-xl-10 col-lg-9 col-md-8 ml-auto bg-dark fixed-top py-2 top-navbar">
             <div class="row align-items-center">
               <div class="col-md-4">
-                <h4 class="text-light text-uppercase mb-0">Alumni Hub</h4>
+                <h4 class="text-light text-uppercase mb-0">AlumniHub</h4>
               </div>
               <div class="col-md-5">
 
@@ -142,17 +147,17 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
         </div>
         <div class="modal-body">
-          Log out
+          
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'logout' session_id %}" class="btn btn-danger">Logout</a>
         </div>
       </div>
     </div>
@@ -172,16 +177,15 @@
               <br>
               <br>
               
-              <h3 class="text-muted text-center mb-3">Alumni /Students List</h3>
+              <h3 class="text-muted text-center mb-3">Alumni /Students Records</h3>
               <form action="" method="POST">
                 {% csrf_token %}
               <label for="">Enter the batch</label>
+              {% if batch == "None" %}
               <input type="text" name="batch" id="">
-              
-
-              
-  
-  
+              {% else %}
+              <input type="text" name="batch" id="" value="{{batch}}">
+              {% endif %}
               <input type="submit" name="submit" id="" value="SEARCH" class="btn btn-success">
               </form>
             </div>
@@ -352,6 +356,23 @@
   }
 
   /* End of Task-list */
+
+
+  body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 </style>
 <script>
   $(document).ready(function () {

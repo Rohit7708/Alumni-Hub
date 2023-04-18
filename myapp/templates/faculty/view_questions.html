@@ -24,7 +24,21 @@
 </head>
 <style>
 
+body {
+      animation-name: fadeIn;
+      animation-duration: 2s;
+      animation-iteration-count: 1;
+    }
 
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
+    }
 
 </style>
 <script>
@@ -57,11 +71,11 @@
     window.location.href = "/logout";
     fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
     clearInterval(interval)
-    return "are u sure";
+    
 
   };
   window.addEventListener("unload", () => {
-    alert("CLOSING WINDOW");
+    
     localStorage.setItem('time', new Date().getTime());
 
     // Make a POST request to the logout view using AJAX
@@ -115,7 +129,7 @@ and main content of the page -->
   <div style="background-color: azure;">
     <button class="btn btn-primary">Back</button>
     
-    <a href="" class=" btn btn-danger float-right">Exit</a>
+    <a href="{% url 'faculty_mainpage' uid %}" class=" btn btn-danger float-right">Exit</a>
   </div>
 
 
