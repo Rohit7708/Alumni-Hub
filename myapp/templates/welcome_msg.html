@@ -147,18 +147,21 @@
               <li class="nav-item"><a href="{% url 'alumni_list' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-user text-light fa-lg mr-3"></i>Alumni / Students Records</a></li>
               {% if unseen_count > 0 %}
-              
               <li class="nav-item blink"><a href="{% url 'notification_history' session_id %}"
                   class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
                   Events</a></li>
               {% else %}
               <li class="nav-item"><a href="{% url 'notification_history' session_id %}"
-                class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
-                Events</a></li>
+                  class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                  Events</a></li>
               {% endif %}
-
+              {% if job_post_count > 0 %}
+              <li class="nav-item blink"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
+                    class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
+              {% else %}
               <li class="nav-item"><a href="{% url 'jobs' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-id-card text-light fa-lg mr-3"></i>Job Opportunities</a></li>
+              {% endif %}
               <li class="nav-item"><a href="{% url 'roll' session_id %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-envelope text-light fa-lg mr-3"></i>Message</a></li>
               <li class="nav-item"><a href="{% url 'interview_exp' session_id %}"
@@ -231,7 +234,14 @@
           <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
             <br>
             <br>
-            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event and News Posts</b></span></marquee>
+            {% if unseen_count > 0 %}
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event
+                  and News Posts</b></span></marquee>
+            {% endif %}
+            {% if job_post_count > 0 %}
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{job_post_count}} unseen Job
+                  Oppourtunity Posts</b></span></marquee>
+            {% endif %}
             <h3 class="text-muted text-center mb-3">Top 10 Creds</h3>
 
             <table class="table">
@@ -269,10 +279,11 @@
 
   <style>
     .marquee-highlight {
-    background-color: red;
-    color: white;
-    padding: 5px;
+      background-color: red;
+      color: white;
+      padding: 5px;
     }
+
     /* Define the fade-in animation */
     @keyframes fadeIn {
       from {

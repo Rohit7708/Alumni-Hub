@@ -185,7 +185,7 @@
                     <center><h4 class="card-title"><b>{{i.company_name}}</b></h4></center>
                     <center><h6 class="card-title"><b>Profile:</b> {{i.profile}}</h6></center>
                     <!-- <p class="card-text">With supporting text below as a natural lead-in to additional content.</p> -->
-                    <a href="{% url 'job_details' session_id i.profile i.rounds i.description i.interview_date i.attachment %}" class="btn btn-primary">View more</a>
+                    <a href="{% url 'job_details' session_id i.post_id i.profile i.rounds i.description i.interview_date %}" class="btn btn-primary">View more</a>
                   </div>
                 </div>
             </div>

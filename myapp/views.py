@@ -141,13 +141,19 @@ def welcome(request,session_id):
         img = None
 
     unseen_count=int(0)
+    job_post_unseenCount=int(0)
     status=database.child("view_status").child(session_id).child("notification").get().val() 
-    for i in status.keys():
-       if status[i]['status']['isopen'] == False:
-            unseen_count+=1
-            
-    print("unseen_count",unseen_count)
-    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img,'unseen_count':unseen_count}
+    if status is not None:
+        for i in status.keys():
+            if status[i]['status']['isopen'] == False:
+                    unseen_count+=int(1)
+    job_post_status=database.child("view_interview_post_status").child(session_id).child("notification").get().val()
+    if job_post_status is not None:
+        for i in job_post_status.keys():
+            if job_post_status[i]['status']['isopen'] == False:
+                job_post_unseenCount+=int(1)
+
+    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img,'unseen_count':unseen_count,'job_post_count':job_post_unseenCount}
 
     return render(request,"welcome_msg.html",context)
 
@@ -224,8 +230,6 @@ def alumnilist(request,session_id):
 
 def notification_detail_student(request,session_id,not_id,title,startdate,enddate,description):
     attachment=notification_upload.objects.get(not_id=not_id)
-    print(not_id)
-    print(session_id)
     update_status=database.child("view_status").child(session_id).child("notification").child(not_id).child("status").update({'isopen':True})
     context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
     if request.session['uid'] is None:
@@ -250,10 +254,15 @@ def notification_history(request,session_id):
         database.child("event_notification").child(notification_id).child("details").set(data)
 
         result=database.child("users").get().val()
-        print(result)
         for i in result.keys():
             not_details={'isopen':False}
             notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
+
+        facult_result=database.child("faculty").get().val()
+        print(result)
+        for i in facult_result.keys():
+            not_detail={'isopen':False}
+            notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
 
         # result=database.child("users").get().val()
         # if result is not None:
@@ -400,14 +409,21 @@ def jobs(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
-    if request.session['uid'] is None:
-        return redirect('login')
-    context={'session_id':session_id,'job_list':job_list,'name':name,'img':img}
+        
+    unseen_count=int(0)
+    notification=database.child("view_interview_post_status").child(session_id).child("notification").get().val()
+    if notification is not None:
+        for i in notification.keys():
+            if notification[i]["status"] == False:
+                unseen_count+=1
+
+    context={'session_id':session_id,'job_list':job_list,'name':name,'img':img,'unseen_count':unseen_count}
     return render(request,"jobs.html",context)
 
-def job_details(request,session_id,profile,rounds,description,interview_date,attachment):
-    if request.session['uid'] is None:
-        return redirect('login')
+def job_details(request,session_id,post_id,profile,rounds,description,interview_date):
+    attachment=notification_upload.objects.get(not_id=post_id)
+    update_status=database.child("view_interview_post_status").child(session_id).child("notification").child(post_id).child("status").update({'isopen':True})
+   
     return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
 def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
@@ -742,6 +758,17 @@ def alumni_notification(request,session_id):
 
         data={'title':title,'startdate':startdate,'enddate':enddate,'description':des,'time':current_time,'date':today,'student_id':session_id,'notification_pushedby':"alumni",'session_id':session_id}
         database.child("event_notification").child(notification_id).child("details").set(data)
+        result=database.child("users").get().val()
+        for i in result.keys():
+            not_details={'isopen':False}
+            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
+
+        facult_result=database.child("faculty").get().val()
+        print(result)
+        for i in facult_result.keys():
+            not_detail={'isopen':False}
+            notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
+
 
         # result=database.child("users").get().val()
         # for i in result.keys():
@@ -1172,6 +1199,7 @@ def job_post(request,session_id):
         last_date=request.POST.get('last_date')
         attachment=request.FILES['att']
 
+        post_id = uuid.uuid4()
         data={
             'company_name':company_name,
             'profile':profile,
@@ -1179,22 +1207,30 @@ def job_post(request,session_id):
             'rounds':rounds,
             'interview_date':interview_date,
             'last_date':last_date,
-            'attachment':attachment,
             'posted_by':session_id,
             'sender_name':sender,
-            'sender_rollnumber':rollnumber
+            'sender_rollnumber':rollnumber,
+            'post_id':str(post_id)
             }
         
-        post_id = uuid.uuid4()
+       
+        
 
         database.child("interview_posts").child(post_id).set(data)
         status_update=database.child("users").get().val()
-        notification_upload.objects.create(not_id=post_id,attachment=attachment)
+        notification_upload.objects.create(not_id=str(post_id),attachment=attachment)
         
         for i in status_update.keys():
             if status_update[i]["details"]["role"] == "student":
                 not_details={'isopen':False}
                 notification=database.child("view_interview_post_status").child(i).child("notification").child(post_id).child("status").set(not_details)
+
+        faculty_details=database.child("faculty").get().val()
+        if faculty_details is not None:
+            for i in faculty_details.keys():
+                post_details={'isopen':False}
+                notif=database.child("view_interview_post_status").child(i).child("notification").child(post_id).child("status").set(post_details)
+
 
         mail_list=["21mx123@psgtech.ac.in"]
         # result=database.child("users").get().val()
@@ -1217,6 +1253,9 @@ def job_post(request,session_id):
                 smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
                 smtp.send_message(msg)
                 print("msg sent")
+            message="Successfully Posted"
+            return render(request,"alumni/job_post.html",{'session_id':session_id,'message':message})
+
 
 
     context={'session_id':session_id}
@@ -1280,13 +1319,11 @@ def faculty_signup(request):
     return render(request,"faculty/faculty_signup.html")
 
 
-def f_logout(request):
-
+def f_logout(request,uid):
     timestamp = timezone.now()
-    user_id= request.session['uid']
-    database.child("last_login").child(user_id).child("time").set(str(timestamp))
-    
-    return render(request,"faculty/faculy_login.html")
+    database.child("last_login").child(uid).child("time").set(str(timestamp))
+    request.session.flush()
+    return redirect("faculty_login")
 
 def faculty_mainpage(request,uid):
     points_list=[]
@@ -1314,7 +1351,19 @@ def faculty_mainpage(request,uid):
         img = UserImage.objects.get(user_id=uid)
     except ObjectDoesNotExist:
         img=None
-    context={'uid':uid,'name':name,'img':img,'point':sorted_points_list}
+    
+    unseen_count=int(0)
+    status=database.child("view_status").child(uid).child("notification").get().val() 
+    for i in status.keys():
+       if status[i]['status']['isopen'] == False:
+            unseen_count+=1
+    job_post_unseenCount=int(0)
+    job_post_status=database.child("view_interview_post_status").child(uid).child("notification").get().val()
+    if job_post_status is not None:
+        for i in job_post_status.keys():
+            if job_post_status[i]['status']['isopen'] == False:
+                job_post_unseenCount+=int(1)
+    context={'uid':uid,'name':name,'img':img,'point':sorted_points_list,'unseen_count':unseen_count,'job_post_count':job_post_unseenCount}
     return render(request,"faculty/faculty_mainpage.html",context)
 
 def student_details(request,uid):
@@ -1524,7 +1573,9 @@ def f_jobs(request,uid):
     context={'uid':uid,'job_list':job_list,'name':name,'img':img}
     return render(request,"faculty/f_jobs.html",context)
 
-def f_job_details(request,uid,profile,rounds,description,interview_date,attachment):
+def f_job_details(request,uid,post_id,profile,rounds,description,interview_date):
+    attachment=notification_upload.objects.get(not_id=post_id)
+
     
     return render(request,"faculty/f_job_details.html",{'uid':uid,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 

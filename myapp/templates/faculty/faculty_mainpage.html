@@ -50,11 +50,23 @@
                     class="fas fa-home text-light fa-lg mr-3"></i>Home</a></li>
               <li class="nav-item"><a href="{% url 'student_detail' uid %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-user text-light fa-lg mr-3"></i>Students / Alumni Record</a></li>
-              <li class="nav-item"><a href="{% url 'notifications' uid %}"
-                  class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
-                  Events</a></li>
-              <li class="nav-item"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
+                    {% if unseen_count > 0 %}
+              
+                    <li class="nav-item blink"><a href="{% url 'notifications' uid %}"
+                        class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                        Events</a></li>
+                    {% else %}
+                    <li class="nav-item"><a href="{% url 'notifications' uid %}"
+                      class="nav-link text-white p-2 mb-2"><i class="fas fa-envelope text-light fa-lg mr-3"></i>News and
+                      Events</a></li>
+                    {% endif %}
+                    {% if job_post_count > 0 %}
+              <li class="nav-item blink"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
                     class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
+                    {% else %}
+                    <li class="nav-item"><a href="{% url 'f_jobs' uid %}" class="nav-link text-white p-2 mb-2"><i
+                      class="fas fa-id-card text-light fa-lg mr-3"></i>Job Notifications</a></li>
+                    {% endif %}
               <li class="nav-item"><a href="{% url 'f_company' uid %}" class="nav-link text-white p-2 mb-2"><i 
                     class="fas fa-user text-light fa-lg mr-3"></i>Interview Experience</a></li>
                     <li class="nav-item"><a href="{% url 'add_questions' uid %}" class="nav-link text-white p-2 mb-2"><i 
@@ -98,17 +110,18 @@
     <div class="modal-dialog">
       <div class="modal-content">
         <div class="modal-header">
-          <h4 class="modal-title">Wat to sign out?</h4>
+          <h4 class="modal-title">Want to sign out?</h4>
           <button type="button" class="close" data-dismiss="modal">&times;
 
           </button>
         </div>
         <div class="modal-body">
-          Log out
+         
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
-          <button type="button" class="btn btn-danger" data-dismiss="modal">Log out</button>
+          <a href="{% url 'faculty_logout' uid %}" class="btn btn-danger">Logout</a>
+
         </div>
       </div>
     </div>
@@ -123,7 +136,8 @@
           <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
             <br>
             <br>
-
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event and News Posts</b></span></marquee>
+            <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{job_post_count}} unseen Job Posts</b></span></marquee>
             <h3 class="text-muted text-center mb-3">Top 10 Creds</h3>
 
             <table class="table">
@@ -175,6 +189,11 @@
   <script src="script.js"></script>
 </body>
 <style>
+   .marquee-highlight {
+    background-color: red;
+    color: white;
+    padding: 5px;
+    }
       /* Apply the fade-in animation to table rows */
       table tr {
       animation: fadeIn 0.5s ease-out;
@@ -335,6 +354,15 @@
 
       to {
         opacity: 1;
+      }
+    }
+    .nav-item.blink {
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      50% {
+        opacity: 0;
       }
     }
 </style>
