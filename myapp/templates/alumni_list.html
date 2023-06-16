@@ -207,7 +207,7 @@
                   <td>{{j.roll}}</td>
                   <td>{{j.firstname}}</td>
                   <td>{{j.lastname}}</td>
-                  <td><a href="{% url 'detail_card' session_id j.roll j.firstname j.lastname j.batch j.oemail j.pmeail j.phone %}" class="btn btn-warning">View more</a></td>
+                  <td><a href="{% url 'detail_card' session_id %}" class="btn btn-warning">View more</a></td>
                  </tr>
         
                  {% endfor %}

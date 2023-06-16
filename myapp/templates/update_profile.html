@@ -30,7 +30,7 @@
       console.log(elapsedTime)
       if (elapsedTime > sessionTimeout) {
         alert("Your session has expired. Please log in again.")
-        window.location.href = "/logout"; // Redirect to the logout URL
+        window.location.href = "/home"; // Redirect to the logout URL
       }
     }, 1000);
 
@@ -42,8 +42,8 @@
     // Handle window unload event to store last activity timestamp
     window.onbeforeunload = function () {
       var lastloggedin = new Date().getTime();
-      window.location.href = "/logout";
-      fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
+      window.location.href = "/home";
+      fetch("http://localhost:8000").then(res => { console.log(res) }).catch(err => { console.log(err) })
       clearInterval(interval)
 
 
@@ -54,14 +54,14 @@
 
       // Make a POST request to the logout view using AJAX
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/logout/");
+      xhr.open("POST", "/home/");
       xhr.setRequestHeader("Content-Type", "application/json");
       xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
       xhr.onload = () => {
         // Handle the response from the server
         if (xhr.status === 200) {
           // Redirect the user to the login page
-          window.location.href = "/login/";
+          window.location.href = "/home/";
         } else {
           console.error("Logout failed:", xhr.statusText);
         }
@@ -86,8 +86,12 @@
           <div class=" col-xl-2 col-lg-3 col-md-4 sidebar fixed-top">
             <a href="#" class="navbar-brand text-white d-block mx-auto text-center py-3 mb-4 bottom-border"></a>
             <div class="bottom-border pb-3">
-              <img src="{{img.image.url}}" width="50"
-                class="rounded-circle mr-3">
+              {% if img.image.url %}
+              <img src="{{img.image.url}}" width="50" class="rounded-circle mr-3">
+              {% else %}
+              <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg"
+                alt="face icon" width="50" class="rounded-circle mr-3">
+              {% endif %}
               <a href="#" class="text-white">{{name}}</a>
             </div>
             <ul class="navbar-nav flex-column mt-4">

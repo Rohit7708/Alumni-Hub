@@ -131,8 +131,10 @@
           <div class="col-xl-10 col-lg-9 col-md-8 ml-auto">
             <br>
             <br>
+            {% if unseen_count > 0 %}
             <marquee behavior="" direction=""><span class="marquee-highlight"><b>You have {{unseen_count}} unseen Event
                   and News Posts</b></span></marquee>
+            {% endif %}
             <h3 class="text-muted text-center mb-3">Top 10 Creds</h3>
 
             <table class="table">

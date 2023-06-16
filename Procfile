@@ -1,0 +1,1 @@
+web gunicorn pracitice.wsgi:application --log-file -

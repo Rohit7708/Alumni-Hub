@@ -13,6 +13,11 @@ from django.conf import settings
 import pytz
 import datetime
 from django.contrib.auth.decorators import login_required
+import gspread
+from google.oauth2.service_account import Credentials
+import pandas as pd
+from gspread_dataframe import set_with_dataframe
+
 
 
 
@@ -37,13 +42,11 @@ database=firebase.database()
 
 
 def home(request):
-
-    
-        
     
     return render(request,"home.html")
  
 def signIn(request):
+    
     
     
     return render(request,"login.html")
@@ -51,8 +54,6 @@ def signIn(request):
 def postsignIn(request):
     email=request.POST.get('email')
     pasw=request.POST.get('password')
-    
-    
     try:
         user=authe.sign_in_with_email_and_password(email,pasw)
         session_id=user['localId']
@@ -64,6 +65,8 @@ def postsignIn(request):
         rol=value['role']
         print(rol)
         if rol=="student":
+            
+            database.child("online_status").child(session_id).child("status").set({'online_status':True})
             return redirect('/welcome_msg/{}'.format(session_id))
         else:
             message="your role is changed as Alumni. Please login with alumni login"
@@ -72,14 +75,15 @@ def postsignIn(request):
                 
     except:
         message="Invalid Credentials!!Please ChecK your Data"
-        return render(request,"Login.html",{"message":message})
+        return render(request,"login.html",{"message":message})
     
     return render(request,"Home.html",{"email":email})
  
 def logout(request,session_id):
-   
     timestamp = timezone.now()
+    last_seen=timestamp.strftime("%Y-%m-%d %H:%M:%S")
     database.child("last_login").child(session_id).child("time").set(str(timestamp))
+    database.child("online_status").child(session_id).child("status").set({'online_status':False,'last_seen':last_seen})
     request.session.flush()
     return redirect("login")
     
@@ -89,7 +93,8 @@ def signUp(request):
  
 def postsignUp(request):
     email = request.POST.get('oemail')
-    passs = request.POST.get('password')
+    pass1 = request.POST.get('password1')
+    pass2 = request.POST.get("password2")
     name = request.POST.get('name')
     roll=request.POST.get('roll_number')
     firstname=request.POST.get('firstname')
@@ -99,16 +104,21 @@ def postsignUp(request):
     pemail=request.POST.get('pemail')
     oemail=request.POST.get('oemail')
     department=request.POST.get('department')
+    if pass1 != pass2:
+        password_error_message="Password does not Match"
+        return render(request,"signUp.html",{'password_error_message':password_error_message})
+
 
     try:
-        user=authe.create_user_with_email_and_password(email,passs)
+        user=authe.create_user_with_email_and_password(email,pass1)
         uid = user['localId']
-        data={'role':"student",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department}
+        data={'role':"student",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':"",'designation':""}
         database.child("users").child(uid).child("details").set(data)
         timestamp = timezone.now()
-        last_update={'timestamp':timestamp,'pemail':pemail}
+        last_update={'timestamp':str(timestamp),'pemail':pemail}
         database.child("last_update").child(uid).child("details").set(last_update)
-        return redirect('login')
+        message="Your account is successfully created"
+        return render(request,"login.html",{"message":message})
     except:
         return render(request,"signUp.html")
     
@@ -228,12 +238,11 @@ def alumnilist(request,session_id):
     return render(request,"alumni_list.html",context)
 
 
-def notification_detail_student(request,session_id,not_id,title,startdate,enddate,description):
-    attachment=notification_upload.objects.get(not_id=not_id)
-    update_status=database.child("view_status").child(session_id).child("notification").child(not_id).child("status").update({'isopen':True})
+def notification_detail_student(request,session_id,id,title,startdate,enddate,description):
+    attachment=notification_upload.objects.get(not_id=id)
+    update_status=database.child("view_status").child(session_id).child("notification").child(id).child("status").update({'isopen':True})
     context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
-    if request.session['uid'] is None:
-        return redirect('login')
+    
     return render(request,"st_notification_detail.html",context)
 
 def notification_history(request,session_id):
@@ -259,10 +268,11 @@ def notification_history(request,session_id):
             notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
 
         facult_result=database.child("faculty").get().val()
-        print(result)
-        for i in facult_result.keys():
-            not_detail={'isopen':False}
-            notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
+        if facult_result is not None:
+            print(result)
+            for i in facult_result.keys():
+                not_detail={'isopen':False}
+                notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
 
         # result=database.child("users").get().val()
         # if result is not None:
@@ -426,9 +436,9 @@ def job_details(request,session_id,post_id,profile,rounds,description,interview_
    
     return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
 
-def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
+def profile_card(request,session_id):
+    result= database.child("users").child(session_id).child("details").get()
+    a= result.val()
     first=a['firstname']
     last=a['lastname']
     name=first+last
@@ -436,7 +446,7 @@ def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,
     res= database.child("users").get().val()
     id=None
     for i in res.keys():
-        if res[i]['details']['roll']==roll:
+        if res[i]['details']['roll']==a['roll']:
             id=i
 
     try:
@@ -450,7 +460,7 @@ def profile_card(request,session_id,roll,firstname,lastname,batch,oemail,pemail,
         img = None
         
    
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
+    context={'result':a,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
     return render(request,"detail_card.html",context)
 
 def interview_experience(request,session_id):
@@ -470,10 +480,9 @@ def interview_experience(request,session_id):
 
     if request.method=="POST":
         name=request.POST.get('name')
-        com=request.POST.get('company')
         company=request.POST.get('company_name')
+        company=request.POST.get('company')
         round=request.POST.get('rounds')
-        mode=request.POST.get('mode')
         exp=request.POST.get('exp')
         id=uuid.uuid4()
 
@@ -482,14 +491,11 @@ def interview_experience(request,session_id):
         data={
             'name':name,
             'company':company,
-            'round':round,
-            'mode':mode,
+            'rounds':round,
             'exp':exp,
             'roll':roll,
-            'batch':batch,
-            'com':com
         }
-        database.child("Interview_exp").child(id).set(data)
+        database.child("Interview_Exp").child(id).child("details").set(data)
         return redirect('interview_exp',session_id)
 
     res= database.child("users").child(session_id).child("details").get()
@@ -506,8 +512,6 @@ def interview_experience(request,session_id):
     return render(request,'interview_exp.html',context)
 
 def company_submit(request,session_id):
-
-
     int_exp_list=[]
     co_list=[]
     com_list=[]
@@ -551,7 +555,6 @@ def alumni_postsignin(request):
     email=request.POST.get('email')
     pasw=request.POST.get('password')
     try:
-        # if there is no error then signin the user with given email and password
         user=authe.sign_in_with_email_and_password(email,pasw)
         session_id=user['localId']
         request.session['uid']=str(session_id)
@@ -576,8 +579,8 @@ def alumni_signup(request):
 
 def alumni_postsignup(request):
     email = request.POST.get('oemail')
-    passs = request.POST.get('password')
-    name = request.POST.get('name')
+    pass1 = request.POST.get('password1')
+    pass2 = request.POST.get('password2')
     roll=request.POST.get('roll_number')
     firstname=request.POST.get('firstname')
     lastname=request.POST.get('lastname')
@@ -586,17 +589,19 @@ def alumni_postsignup(request):
     pemail=request.POST.get('pemail')
     oemail=request.POST.get('oemail')
     department=request.POST.get('department')
-    timestamp = timezone.now()
-    
-
+    if pass1 != pass2:
+        password_error_message="Password does not Match"
+        return render(request,"alumni/alumni_signup.html",{'password_error_message':password_error_message})
     try:
-        user=authe.create_user_with_email_and_password(email,passs)
+        user=authe.create_user_with_email_and_password(email,pass1)
         uid = user['localId']
-        data={'role':"alumni",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department}
+        data={'role':"alumni",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':"",'designation':""}
         database.child("users").child(uid).child("details").set(data)
-        # last_update={'timestamp':timestamp,'pemail':pemail}
-        # database.child("last_update").child(uid).child("details").set(last_update)
-        return redirect('alumni_login')
+        timestamp = timezone.now()
+        last_update={'timestamp':str(timestamp),'pemail':pemail}
+        database.child("last_update").child(uid).child("details").set(last_update)
+        message="Your account is successfully created"
+        return render(request,"alumni/alumni_login.html",{"message":message})
 
     except:
         return redirect('alumni_signup')
@@ -638,9 +643,10 @@ def alumni_mainpage(request,session_id):
 
     unseen_count=int(0)
     status=database.child("view_status").child(session_id).child("notification").get().val() 
-    for i in status.keys():
-       if status[i]['status']['isopen'] == False:
-            unseen_count+=1
+    if status is not None:
+        for i in status.keys():
+            if status[i]['status']['isopen'] == False:
+                unseen_count+=1
    
 
     sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
@@ -1073,8 +1079,6 @@ def get_rollnumber(request,session_id):
     for i in result.keys():
         if(i == session_id):
             sender=result[i]["details"]["roll"]
-    
-    print(sender)
     user_list=[]
     if request.method=="POST":
         batch=request.POST.get('batch')
@@ -1118,6 +1122,8 @@ def get_rollnumber(request,session_id):
         img = UserImage.objects.get(user_id=session_id)
     except ObjectDoesNotExist:
         img = None
+
+   
     context={'session_id':session_id,'users_list':users_list,'sender':sender,'hist':unique_messages,'name':name,'img':img}
     return render(request,"chat/roll.html",context)
 
@@ -1126,7 +1132,7 @@ def room(request,session_id,sender,receiver):
         return redirect('chat', session_id, sender, receiver)
     else:
         database.child('Room').child(receiver).set({'name': receiver})
-        print("new chat room created")
+        print("new chat room created")                     
         return redirect('chat', session_id, sender, receiver)
 
     return HttpResponse("Done")
@@ -1134,6 +1140,7 @@ def room(request,session_id,sender,receiver):
 def chat(request,session_id,sender,receiver):
     receiver_id=None
     receiver_name=None
+    status=None
     user_information=database.child("users").get().val()
     for i in user_information.keys():
         if user_information[i]["details"]["roll"]==receiver:
@@ -1142,13 +1149,18 @@ def chat(request,session_id,sender,receiver):
             lastname=user_information[i]["details"]["lastname"]
             receiver_name=firstname+lastname
 
+    
+
     try:
         img = UserImage.objects.get(user_id=receiver_id)
     except ObjectDoesNotExist:
         img = None
-
-    
-    context={'session_id':session_id,'sender':sender,'receiver':receiver,'img':img,'receiver_name':receiver_name}
+    online=database.child("online_status").child(receiver_id).child("status").get().val()
+    if online['online_status']:
+        status="online"
+    else:
+        status=online['last_seen']
+    context={'session_id':session_id,'sender':sender,'receiver':receiver,'img':img,'receiver_name':receiver_name,'status':status}
     return render(request,"chat/chat.html",context)
 import datetime
 def send(request):
@@ -1323,7 +1335,7 @@ def f_logout(request,uid):
     timestamp = timezone.now()
     database.child("last_login").child(uid).child("time").set(str(timestamp))
     request.session.flush()
-    return redirect("faculty_login")
+    return redirect("home")
 
 def faculty_mainpage(request,uid):
     points_list=[]
@@ -1353,16 +1365,18 @@ def faculty_mainpage(request,uid):
         img=None
     
     unseen_count=int(0)
-    status=database.child("view_status").child(uid).child("notification").get().val() 
-    for i in status.keys():
-       if status[i]['status']['isopen'] == False:
-            unseen_count+=1
     job_post_unseenCount=int(0)
-    job_post_status=database.child("view_interview_post_status").child(uid).child("notification").get().val()
-    if job_post_status is not None:
-        for i in job_post_status.keys():
-            if job_post_status[i]['status']['isopen'] == False:
-                job_post_unseenCount+=int(1)
+    status=database.child("view_status").child(uid).child("notification").get().val() 
+    if status is not None:
+        for i in status.keys():
+            if status[i]['status']['isopen'] == False:
+                    unseen_count+=1
+            job_post_unseenCount=int(0)
+            job_post_status=database.child("view_interview_post_status").child(uid).child("notification").get().val()
+            if job_post_status is not None:
+                for i in job_post_status.keys():
+                    if job_post_status[i]['status']['isopen'] == False:
+                        job_post_unseenCount+=int(1)
     context={'uid':uid,'name':name,'img':img,'point':sorted_points_list,'unseen_count':unseen_count,'job_post_count':job_post_unseenCount}
     return render(request,"faculty/faculty_mainpage.html",context)
 
@@ -1377,6 +1391,7 @@ def student_details(request,uid):
     print(final_list)
 
     res= database.child("faculty").child(uid).child("details").get()
+    
     a= res.val()
     name=a['username']
     try:
@@ -1453,6 +1468,7 @@ def notifications(request,uid):
                 print("msg sent")
 
     status=database.child("view_status").child(uid).child("notification").get().val() 
+    
 
     not_list=[]
     al_not_count=int(0)

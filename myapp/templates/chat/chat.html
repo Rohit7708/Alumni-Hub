@@ -133,6 +133,18 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
   background-color: #fff;
   align-self: flex-start;
 }
+.active-icon {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: green;
+  margin-left: 5px;
+}
+
+
+
+
 
 
 
@@ -144,14 +156,15 @@ background: linear-gradient(90deg, rgba(2,0,36,1) 0%, rgba(81,79,233,1) 45%, rgb
     <div class="row">
       <div class="col-8 offset-2">
         <div class="card">
-          <div class="card-header bg-success">
+          <div class="card-header">
             <b>{% if img.image.url %}
               <img src="{{img.image.url}}" width="50"
               class="rounded-circle mr-3">
                   {% else %}
                   <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" width="30"
                   class="rounded-circle mr-3">
-                  {% endif %}{{receiver}}-{{receiver_name}}</b>
+                  {% endif %}{{receiver}}-{{receiver_name}}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{% if status == "online" %} <span class="active-icon"></span> Active now {% else %} Last seen&nbsp;&nbsp;{{status}} {% endif %}
+                  </b>
             
           </div>
           <div class="card-body chat-window" id="display">

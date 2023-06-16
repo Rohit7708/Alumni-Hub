@@ -30,7 +30,7 @@
       console.log(elapsedTime)
       if (elapsedTime > sessionTimeout) {
         alert("Your session has expired. Please log in again.")
-        window.location.href = "/logout"; // Redirect to the logout URL
+        window.location.href = "/home"; // Redirect to the logout URL
       }
     }, 1000);
 
@@ -43,7 +43,7 @@
     window.onbeforeunload = function () {
       var lastloggedin= new Date().getTime();
       window.location.href = "/logout";
-      fetch("http://localhost:8000/logout").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
+      fetch("http://localhost:8000/").then(res=>{console.log(res)}).catch(err=>{console.log(err)})
       clearInterval(interval)
       
 
@@ -54,14 +54,14 @@
 
   // Make a POST request to the logout view using AJAX
   const xhr = new XMLHttpRequest();
-  xhr.open("POST", "/logout/");
+  xhr.open("POST", "/home/");
   xhr.setRequestHeader("Content-Type", "application/json");
   xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
   xhr.onload = () => {
     // Handle the response from the server
     if (xhr.status === 200) {
       // Redirect the user to the login page
-      window.location.href = "/login/";
+      window.location.href = "/home/";
     } else {
       console.error("Logout failed:", xhr.statusText);
     }
@@ -155,7 +155,7 @@
           </button>
         </div>
         <div class="modal-body">
-          Log out
+          
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-success" data-dismiss="modal">Stay Here</button>
@@ -181,7 +181,7 @@
             </nav>
           </div>
         </div>
-
+        
         <div class="row">
           <div class="col-lg-4">
             <div class="card mb-4">
@@ -192,9 +192,10 @@
                   <img src="https://t4.ftcdn.net/jpg/04/83/90/95/360_F_483909569_OI4LKNeFgHwvvVju60fejLd9gj43dIcd.jpg" alt="face icon" class="rounded-circle img-fluid"
                     style="width: 150px;">
                   {% endif %}
+                  
                 <h5 class="my-3"></h5>
-                <p class="text-muted mb-1"><b>{{roll}}</b></p>
-                <p class="text-muted mb-4"><b>{{firstname}} {{lastname}}</b></p>
+                <p class="text-muted mb-1"><b>{{result.roll}}</b></p>
+                <p class="text-muted mb-4"><b>{{result.firstname}} {{result.lastname}}</b></p>
                 <p class="text-muted mb-4"> </p>
                 <div class="d-flex justify-content-center mb-2">
 
@@ -212,7 +213,7 @@
                     <p class="mb-0">Working At</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">Mindtree</p>
+                    <p class="text-muted mb-0">{{result.workingat}}</p>
                   </div>
                 </div>
                 <hr>
@@ -221,7 +222,7 @@
                     <p class="mb-0">Designation</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">Graduate Engineer Trainee</p>
+                    <p class="text-muted mb-0">{{result.designation}}</p>
                   </div>
                 </div>
                 <hr>
@@ -230,7 +231,7 @@
                     <p class="mb-0">Batch</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">{{batch}}</p>
+                    <p class="text-muted mb-0">{{result.batch}}</p>
                   </div>
                 </div>
               <hr>
@@ -239,7 +240,7 @@
                     <p class="mb-0">Official Email</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">{{oemail}}</p>
+                    <p class="text-muted mb-0">{{result.oemail}}</p>
                   </div>
                 </div>
                 <hr>
@@ -249,7 +250,7 @@
                     <p class="mb-0">Personal Email</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">{{pemail}}</p>
+                    <p class="text-muted mb-0">{{result.pmeail}}</p>
                   </div>
                 </div>
                 <hr>
@@ -258,7 +259,7 @@
                     <p class="mb-0">Phone</p>
                   </div>
                   <div class="col-sm-9">
-                    <p class="text-muted mb-0">{{phone}}</p>
+                    <p class="text-muted mb-0">{{result.phone}}</p>
                   </div>
                 </div>
                 <hr>
@@ -268,7 +269,9 @@
             </div>
           </div>
         </div>
+        
       </div>
+      
     </div>
   </div>
   </div>

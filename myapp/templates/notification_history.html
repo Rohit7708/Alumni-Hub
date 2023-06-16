@@ -38,7 +38,7 @@
       console.log(elapsedTime)
       if (elapsedTime > sessionTimeout) {
         alert("Your session has expired. Please log in again.")
-        window.location.href = "/logout"; // Redirect to the logout URL
+        window.location.href = "/home"; // Redirect to the logout URL
       }
     }, 1000);
 
@@ -50,8 +50,8 @@
     // Handle window unload event to store last activity timestamp
     window.onbeforeunload = function () {
       var lastloggedin = new Date().getTime();
-      window.location.href = "/logout";
-      fetch("http://localhost:8000/logout").then(res => { console.log(res) }).catch(err => { console.log(err) })
+      window.location.href = "/home";
+      fetch("http://localhost:8000").then(res => { console.log(res) }).catch(err => { console.log(err) })
       clearInterval(interval)
 
     };
@@ -61,14 +61,14 @@
 
       // Make a POST request to the logout view using AJAX
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", "/logout/");
+      xhr.open("POST", "/home/");
       xhr.setRequestHeader("Content-Type", "application/json");
       xhr.setRequestHeader("X-CSRFToken", '{{ csrf_token }}');
       xhr.onload = () => {
         // Handle the response from the server
         if (xhr.status === 200) {
           // Redirect the user to the login page
-          window.location.href = "/login/";
+          window.location.href = "/home/";
         } else {
           console.error("Logout failed:", xhr.statusText);
         }
