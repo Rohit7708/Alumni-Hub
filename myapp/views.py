@@ -25,14 +25,7 @@ from gspread_dataframe import set_with_dataframe
 
 # Create your views here.
 config = {
-    'apiKey': "AIzaSyDVXhouxFLB3wvUrXzkYS0lasnppSijJjU",
-    'authDomain': "myfirst-f209c.firebaseapp.com",
-    'projectId': "myfirst-f209c",
-    'databaseURL': "https://myfirst-f209c-default-rtdb.firebaseio.com/",
-    'storageBucket': "myfirst-f209c.appspot.com",
-    'messagingSenderId': "1083995112715",
-    'appId': "1:1083995112715:web:4d8b25edd10e5d2a024e0e",
-    'measurementId': "G-FJ3CW3KRMS"
+
 }
 
 firebase=pyrebase.initialize_app(config)
@@ -282,8 +275,8 @@ def notification_history(request,session_id):
 
         for i in mail_list:
             print("working")
-            EMAIL_ADDRESS='alumnihub.portal@gmail.com'
-            EMAIL_PASSWORD='kiliblelhkqlpsqp'
+            EMAIL_ADDRESS=' replace Alumni-hub Email'
+            EMAIL_PASSWORD='****'
             msg=EmailMessage()
             msg['subject']='Event notification'
             msg['form']=EMAIL_ADDRESS
@@ -782,8 +775,8 @@ def alumni_notification(request,session_id):
         #         mail_list.append(result[i]['details'])      
 
         for i in mail_list:
-            EMAIL_ADDRESS='alumnihub.portal@gmail.com'
-            EMAIL_PASSWORD='kiliblelhkqlpsqp'
+            EMAIL_ADDRESS=' replace alumni-hub email'
+            EMAIL_PASSWORD='***'
             msg=EmailMessage()
             msg['subject']='Event notification'
             msg['form']=EMAIL_ADDRESS
@@ -1052,8 +1045,8 @@ def al_event_notify(request,session_id):
         #         mail_list.append(result[i]['details'])      
 
         for i in mail_list:
-            EMAIL_ADDRESS='alumnihub.123@gmail.com'
-            EMAIL_PASSWORD='veicbwofgzonpzih'
+            EMAIL_ADDRESS='replace alumniHub email'
+            EMAIL_PASSWORD='****'
             msg=EmailMessage()
             msg['subject']='Event notification'
             msg['form']=EMAIL_ADDRESS
@@ -1251,8 +1244,8 @@ def job_post(request,session_id):
         #         mail_list.append(result[i]['details'])      
 
         for i in mail_list:
-            EMAIL_ADDRESS='alumnihub.portal@gmail.com'
-            EMAIL_PASSWORD='kiliblelhkqlpsqp'
+            EMAIL_ADDRESS='replace alumnihub-email'
+            EMAIL_PASSWORD='***'
             
             msg=EmailMessage()
             msg['subject']='Job Notification'
@@ -1454,8 +1447,8 @@ def notifications(request,uid):
         #             mail_list.append(result[i]['details'])      
 
         for i in mail_list:
-            EMAIL_ADDRESS='alumnihub.portal@gmail.com'
-            EMAIL_PASSWORD='kiliblelhkqlpsqp'
+            EMAIL_ADDRESS='replace alumni-hub email'
+            EMAIL_PASSWORD='*****'
             msg=EmailMessage()
             msg['subject']='Event notification'
             msg['form']=EMAIL_ADDRESS
