@@ -1,0 +1,51 @@
+{% extends "student/base.html" %}
+
+{% block title %}{{ category.title }} result{% endblock %}
+
+{% block styles %}
+	.summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+	.stat { padding: 18px 20px; }
+	.stat-label { color: var(--muted); font-size: 14px; }
+	.stat-value { font-size: 28px; font-weight: 800; margin-top: 2px; }
+	.answers { margin-top: 22px; overflow: hidden; }
+	.row { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 16px 20px; border-top: 1px solid #f0f1f4; }
+	.row:first-child { border-top: 0; }
+	.q { font-weight: 700; }
+	.a { color: var(--muted); font-size: 14px; }
+	.mark { align-self: center; }
+	.ok { background: #dcfce7; color: #15803d; }
+	.bad { background: #fee2e2; color: #b91c1c; }
+	.skip { background: #f3f4f6; color: #4b5563; }
+	@media (max-width: 800px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">{{ category.title }}: your result</h1>
+			<p class="page-sub">{% if completed %}Creds for this quiz have been added to your total.{% else %}You haven't finished this quiz yet.{% endif %}</p>
+		</div>
+		<a class="btn btn-outline" href="{% url urls.list %}">All quizzes</a>
+	</div>
+
+	<section class="summary" aria-label="Score">
+		<div class="card stat"><div class="stat-label">Correct</div><div class="stat-value">{{ score.right }}/{{ score.total }}</div></div>
+		<div class="card stat"><div class="stat-label">Answered</div><div class="stat-value">{{ score.attempted }}</div></div>
+		<div class="card stat"><div class="stat-label">Skipped</div><div class="stat-value">{{ score.skipped }}</div></div>
+		<div class="card stat"><div class="stat-label">Creds earned</div><div class="stat-value">+{{ score.right }}</div></div>
+	</section>
+
+	<section class="card answers" aria-label="Your answers">
+		{% for row in score.rows %}
+		<div class="row">
+			<div class="q">{{ row.question }}</div>
+			<span class="mark chip {% if row.right_answer == 'Not Submitted' %}skip{% elif row.right_answer == row.question.right_opt %}ok{% else %}bad{% endif %}" style="grid-row: span 2">
+				{% if row.right_answer == 'Not Submitted' %}Skipped{% elif row.right_answer == row.question.right_opt %}Correct{% else %}Wrong{% endif %}
+			</span>
+			<div class="a">Your answer: {{ row.right_answer }} · Correct: {{ row.question.right_opt }}</div>
+		</div>
+		{% empty %}
+		<p class="empty" style="padding:20px">No answers yet.</p>
+		{% endfor %}
+	</section>
+{% endblock %}

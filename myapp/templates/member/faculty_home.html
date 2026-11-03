@@ -1,0 +1,102 @@
+{% extends "student/base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block styles %}
+	.welcome {
+		position: relative; overflow: hidden;
+		display: flex; align-items: center; justify-content: space-between; gap: 24px;
+		padding: 30px 32px; border-radius: 20px; background: var(--navy); color: #fff;
+	}
+	.welcome::after { content: ""; position: absolute; width: 420px; height: 420px; right: -150px; top: -60px; border-radius: 50%; border: 1px solid rgba(255,255,255,.12); pointer-events: none; }
+	.welcome h1 { font-size: clamp(24px, 2.6vw, 32px); font-weight: 800; letter-spacing: -0.03em; }
+	.welcome p { margin-top: 6px; color: rgba(255,255,255,.85); }
+	.quick { position: relative; z-index: 1; display: flex; gap: 10px; flex-wrap: wrap; }
+	.btn-light { background: #fff; color: var(--navy); }
+	.btn-light:hover { background: #eef1f6; }
+	.btn-ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); }
+	.btn-ghost:hover { background: rgba(255,255,255,.1); }
+	.stats { margin-top: 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+	.stat { padding: 20px 22px; text-decoration: none; }
+	a.stat:hover { border-color: #b8c1d3; }
+	.stat-label { color: var(--muted); font-size: 14px; font-weight: 500; }
+	.stat-value { margin-top: 4px; font-size: 30px; font-weight: 800; }
+	.grid { margin-top: 22px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
+	.side { display: grid; gap: 22px; }
+	.box { padding: 22px; }
+	.box-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+	.box h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+	.row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #f0f1f4; }
+	.row:first-of-type { border-top: 0; }
+	.rank { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: #f3f4f6; }
+	.rank.r1 { background: var(--gold); color: var(--navy); } .rank.r2 { background: #cbd2dc; } .rank.r3 { background: #d6a77a; }
+	.row-name { font-weight: 700; } .row-sub { color: var(--muted); font-size: 13px; }
+	.row .num { margin-left: auto; font-weight: 800; }
+	.event { display: flex; gap: 14px; align-items: center; }
+	.event + .event { margin-top: 14px; }
+	.date { width: 52px; padding: 6px 0; border-radius: 10px; background: var(--tint); color: var(--navy); text-align: center; line-height: 1.1; }
+	.date small { display: block; font-size: 11px; font-weight: 700; } .date strong { font-size: 20px; font-weight: 800; }
+	.job { display: block; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; }
+	.job + .job { margin-top: 10px; }
+	@media (max-width: 1200px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+	@media (max-width: 640px) { .welcome { flex-direction: column; align-items: flex-start; padding: 24px 20px; } }
+{% endblock %}
+
+{% block content %}
+	<section class="welcome">
+		<div>
+			<h1>Welcome back, {{ me.first_name|default:"there" }}</h1>
+			<p>Keep students and alumni informed, and track how they're doing in quizzes.</p>
+		</div>
+		<div class="quick">
+			<a class="btn btn-light" href="{% url 'notification_history' %}">Post an event</a>
+			<a class="btn btn-ghost" href="{% url 'add_questions' %}">Create a quiz</a>
+		</div>
+	</section>
+
+	<section class="stats" aria-label="Overview">
+		<a class="card stat" href="{% url 'alumni_list' %}?role=student"><div class="stat-label">Students</div><div class="stat-value">{{ students }}</div></a>
+		<a class="card stat" href="{% url 'alumni_list' %}?role=alumni"><div class="stat-label">Alumni</div><div class="stat-value">{{ alumni }}</div></a>
+		<a class="card stat" href="{% url 'notification_history' %}?tab=mine"><div class="stat-label">Events you posted</div><div class="stat-value">{{ my_events }}</div></a>
+		<a class="card stat" href="{% url 'add_questions' %}"><div class="stat-label">Quizzes</div><div class="stat-value">{{ quiz_count }}</div></a>
+	</section>
+
+	<div class="grid">
+		<section class="card box" aria-labelledby="top-title">
+			<div class="box-head"><h2 id="top-title">Top creds</h2><a class="link" href="{% url 'add_questions' %}">Quiz results</a></div>
+			{% for p in top %}
+			<div class="row">
+				<span class="rank {% if p.rank <= 3 %}r{{ p.rank }}{% endif %}">{{ p.rank }}</span>
+				<span class="initials" aria-hidden="true">{{ p.initials }}</span>
+				<div><div class="row-name">{{ p.name }}</div><div class="row-sub">{{ p.role }}{% if p.roll %} · {{ p.roll }}{% endif %}{% if p.batch %} · Batch {{ p.batch }}{% endif %}</div></div>
+				<span class="num">{{ p.creds }}</span>
+			</div>
+			{% empty %}
+			<p class="empty">No creds earned yet. Students earn creds by answering quizzes.</p>
+			{% endfor %}
+		</section>
+
+		<div class="side">
+			<section class="card box" aria-labelledby="events-title">
+				<div class="box-head"><h2 id="events-title">Upcoming events</h2><a class="link" href="{% url 'notification_history' %}">See all</a></div>
+				{% for e in upcoming %}
+				<div class="event">
+					<div class="date"><small>{{ e.month }}</small><strong>{{ e.day }}</strong></div>
+					<div><div class="row-name">{{ e.title }}</div><div class="row-sub">{{ e.when }}</div></div>
+				</div>
+				{% empty %}
+				<p class="empty">No upcoming events.</p>
+				{% endfor %}
+			</section>
+
+			<section class="card box" aria-labelledby="jobs-title">
+				<div class="box-head"><h2 id="jobs-title">Latest jobs</h2><a class="link" href="{% url 'jobs' %}">See all</a></div>
+				{% for j in latest_jobs %}
+				<a class="job" href="{% url 'jobs' %}"><div class="row-name">{{ j.role }}</div><div class="row-sub">{{ j.company }}{% if j.posted_by %} · Posted by {{ j.posted_by }}{% endif %}</div></a>
+				{% empty %}
+				<p class="empty">No job posts yet.</p>
+				{% endfor %}
+			</section>
+		</div>
+	</div>
+{% endblock %}

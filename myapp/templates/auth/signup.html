@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Create Account | AlumniHub</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+	:root {
+		--navy: #102b5e;
+		--navy-dark: #0c2350;
+		--gold: #f5b82e;
+		--ink: #111827;
+		--muted: #6b7280;
+		--line: #d6dae1;
+		--good: #15803d;
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	body {
+		font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+		color: var(--ink);
+		background: #fff;
+		min-height: 100vh;
+	}
+
+	.page {
+		display: grid;
+		grid-template-columns: 0.84fr 1fr;
+		min-height: 100vh;
+	}
+
+	/* ---------- Brand panel ---------- */
+	.brand {
+		position: relative;
+		overflow: hidden;
+		background: var(--navy);
+		color: #fff;
+		padding: 56px 68px 52px;
+		display: flex;
+		flex-direction: column;
+	}
+	.brand::after {
+		content: "";
+		position: absolute;
+		width: 860px;
+		height: 860px;
+		top: 56%;
+		left: 38%;
+		border-radius: 50%;
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		pointer-events: none;
+	}
+
+	.logo {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 18px;
+		text-decoration: none;
+		color: #fff;
+	}
+	.logo-mark {
+		width: 64px;
+		height: 64px;
+		border-radius: 14px;
+		background: #fff;
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+	.logo-name { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+
+	.hero {
+		position: relative;
+		margin: auto 0;
+		padding-top: 120px;
+	}
+	.hero h1 {
+		font-size: clamp(34px, 3.8vw, 50px);
+		font-weight: 800;
+		line-height: 1.12;
+		letter-spacing: -0.035em;
+	}
+
+	.steps {
+		list-style: none;
+		margin-top: 40px;
+		display: grid;
+		gap: 30px;
+	}
+	.steps li {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+	}
+	.step-num {
+		width: 38px;
+		height: 38px;
+		border-radius: 50%;
+		border: 2px solid rgba(255, 255, 255, 0.5);
+		display: grid;
+		place-items: center;
+		font-weight: 700;
+		font-size: 17px;
+		flex-shrink: 0;
+	}
+	.steps li.active .step-num {
+		background: var(--gold);
+		border-color: var(--gold);
+		color: var(--navy);
+	}
+	.step-title { font-size: 19px; font-weight: 700; }
+	.step-desc  { font-size: 16px; color: rgba(255, 255, 255, 0.78); margin-top: 2px; }
+
+	.motto {
+		position: relative;
+		font-size: 15px;
+		color: rgba(255, 255, 255, 0.75);
+		margin-top: 48px;
+	}
+
+	/* ---------- Form panel ---------- */
+	.panel {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 56px 24px;
+	}
+	.form-wrap { width: 100%; max-width: 588px; }
+
+	.form-wrap h2 {
+		font-size: 38px;
+		font-weight: 800;
+		letter-spacing: -0.035em;
+	}
+	.form-wrap .lead {
+		margin-top: 8px;
+		color: var(--muted);
+		font-size: 17px;
+	}
+
+	.alert {
+		margin-top: 24px;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background: #fef2f2;
+		border: 1px solid #fecaca;
+		color: #b91c1c;
+		font-size: 14px;
+		font-weight: 500;
+	}
+
+	form { margin-top: 28px; }
+
+	[hidden] { display: none !important; }
+
+	.role-switch {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 4px;
+		padding: 4px;
+		margin-bottom: 26px;
+		background: #eef1f6;
+		border-radius: 12px;
+	}
+	.role-switch label { margin: 0; cursor: pointer; }
+	.role-switch input { position: absolute; opacity: 0; pointer-events: none; }
+	.role-switch span {
+		display: block;
+		text-align: center;
+		padding: 10px 8px;
+		border-radius: 9px;
+		font-size: 15px;
+		font-weight: 600;
+		color: #4b5563;
+		transition: background .15s, color .15s, box-shadow .15s;
+	}
+	.role-switch input:checked + span {
+		background: #fff;
+		color: var(--navy);
+		box-shadow: 0 1px 3px rgba(16, 43, 94, 0.18);
+	}
+	.role-switch input:focus-visible + span { outline: 3px solid rgba(16, 43, 94, 0.3); }
+
+	.row {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 18px;
+	}
+	.row + .row, .row + .field, .field + .row, .field + .field { margin-top: 22px; }
+
+	label {
+		display: block;
+		font-size: 15px;
+		font-weight: 600;
+		margin-bottom: 10px;
+	}
+
+	input[type="text"],
+	input[type="email"],
+	input[type="tel"],
+	input[type="number"],
+	input[type="password"],
+	select {
+		width: 100%;
+		height: 56px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 0 16px;
+		font: inherit;
+		font-size: 16px;
+		color: var(--ink);
+		background: #fff;
+		transition: border-color .15s, box-shadow .15s;
+	}
+	input::placeholder { color: #8b919c; }
+	select {
+		appearance: none;
+		padding-right: 40px;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23111827' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 14px center;
+		cursor: pointer;
+	}
+	select:invalid { color: #8b919c; }
+	select option { color: var(--ink); }
+	input:focus, select:focus {
+		outline: none;
+		border-color: var(--navy);
+		box-shadow: 0 0 0 3px rgba(16, 43, 94, 0.15);
+	}
+
+	.meter {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.meter span {
+		height: 4px;
+		border-radius: 2px;
+		background: #e5e7eb;
+		transition: background .2s;
+	}
+	.meter-text {
+		margin-top: 8px;
+		font-size: 14px;
+		color: #4b5563;
+		min-height: 20px;
+	}
+
+	.agree {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 20px;
+		font-size: 16px;
+		color: #374151;
+		cursor: pointer;
+		user-select: none;
+	}
+	.agree input {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--navy);
+		flex-shrink: 0;
+	}
+
+	.btn {
+		width: 100%;
+		height: 56px;
+		margin-top: 22px;
+		border: 0;
+		border-radius: 10px;
+		background: var(--navy);
+		color: #fff;
+		font: inherit;
+		font-size: 17px;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background .15s;
+	}
+	.btn:hover { background: var(--navy-dark); }
+
+	.signin {
+		margin-top: 36px;
+		text-align: center;
+		color: #4b5563;
+		font-size: 16px;
+	}
+	.signin a {
+		color: var(--navy);
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.signin a:hover { text-decoration: underline; }
+
+	/* ---------- Fit the viewport height on desktop ---------- */
+	@media (min-width: 901px) {
+		.page { height: 100vh; min-height: 0; }
+
+		.brand { padding: clamp(24px, 5vh, 56px) 68px clamp(20px, 4.5vh, 52px); }
+		.logo-mark { width: clamp(44px, 6.4vh, 64px); height: clamp(44px, 6.4vh, 64px); }
+		.hero { padding-top: 0; }
+		.hero h1 { font-size: min(3.8vw, 5.6vh, 50px); }
+		.steps { margin-top: clamp(18px, 4vh, 40px); gap: clamp(12px, 3vh, 30px); }
+		.step-num { width: clamp(30px, 4.2vh, 38px); height: clamp(30px, 4.2vh, 38px); font-size: clamp(14px, 1.9vh, 17px); }
+		.step-title { font-size: clamp(16px, 2.1vh, 19px); }
+		.step-desc { font-size: clamp(13px, 1.8vh, 16px); }
+		.motto { margin-top: 0; font-size: clamp(13px, 1.7vh, 15px); }
+
+		.panel { padding-top: clamp(16px, 3vh, 56px); padding-bottom: clamp(16px, 3vh, 56px); }
+		.form-wrap h2 { font-size: clamp(26px, 4.2vh, 38px); }
+		.form-wrap .lead { margin-top: clamp(2px, 0.6vh, 8px); font-size: clamp(14px, 1.9vh, 17px); }
+		.alert { margin-top: clamp(10px, 1.6vh, 24px); padding: 9px 14px; }
+		form { margin-top: clamp(12px, 2.4vh, 28px); }
+
+		.role-switch { margin-bottom: clamp(10px, 2.2vh, 26px); }
+		.role-switch span { padding: clamp(6px, 1vh, 10px) 8px; font-size: clamp(14px, 1.7vh, 15px); }
+
+		.row + .row, .row + .field, .field + .row, .field + .field { margin-top: clamp(8px, 1.8vh, 22px); }
+		label { margin-bottom: clamp(4px, 0.8vh, 10px); font-size: clamp(13px, 1.7vh, 15px); }
+		input[type="text"],
+		input[type="email"],
+		input[type="tel"],
+		input[type="number"],
+		input[type="password"],
+		select { height: clamp(38px, 5.6vh, 56px); font-size: clamp(14px, 1.9vh, 16px); }
+
+		.meter { margin-top: clamp(6px, 1.3vh, 14px); }
+		.meter-text { margin-top: 4px; min-height: 18px; font-size: 13px; }
+		.agree { margin-top: clamp(4px, 1.2vh, 20px); font-size: clamp(14px, 1.9vh, 16px); }
+		.btn { height: clamp(40px, 5.6vh, 56px); margin-top: clamp(10px, 2vh, 22px); font-size: clamp(15px, 2vh, 17px); }
+		.signin { margin-top: clamp(10px, 2.4vh, 36px); font-size: clamp(14px, 1.9vh, 16px); }
+	}
+
+	/* ---------- Responsive ---------- */
+	@media (max-width: 900px) {
+		.page { grid-template-columns: 1fr; }
+		.brand { padding: 28px 24px 32px; }
+		.brand::after { display: none; }
+		.hero { padding-top: 28px; }
+		.hero h1 { font-size: 30px; }
+		.steps { margin-top: 22px; gap: 16px; }
+		.step-num { width: 32px; height: 32px; font-size: 15px; }
+		.step-title { font-size: 16px; }
+		.step-desc { font-size: 14px; }
+		.motto { display: none; }
+		.panel { padding: 36px 16px 48px; align-items: flex-start; }
+		.form-wrap h2 { font-size: 30px; }
+	}
+	@media (max-width: 480px) {
+		.row { grid-template-columns: 1fr; }
+	}
+</style>
+</head>
+<body>
+<main class="page">
+
+	<section class="brand">
+		<a class="logo" href="{% url 'login' %}">
+			<span class="logo-mark">
+				<svg width="38" height="42" viewBox="0 0 38 42" aria-hidden="true">
+					<path d="M19 1 3 6.5v13.2C3 30.3 9.8 37.9 19 41c9.2-3.1 16-10.7 16-21.3V6.5L19 1Z" fill="#102b5e"/>
+					<text x="19" y="22" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="800" fill="#f5b82e">PSG</text>
+				</svg>
+			</span>
+			<span class="logo-name">AlumniHub</span>
+		</a>
+
+		<div class="hero">
+			<h1>Join in three<br>quick steps</h1>
+			<ol class="steps">
+				<li class="active">
+					<span class="step-num">1</span>
+					<div>
+						<div class="step-title">Your details</div>
+						<div class="step-desc">Name, email and password</div>
+					</div>
+				</li>
+				<li>
+					<span class="step-num">2</span>
+					<div>
+						<div class="step-title">Verify email</div>
+						<div class="step-desc">Enter the 6-digit code we send</div>
+					</div>
+				</li>
+				<li>
+					<span class="step-num">3</span>
+					<div>
+						<div class="step-title">Complete profile</div>
+						<div class="step-desc">Batch, department and work</div>
+					</div>
+				</li>
+			</ol>
+		</div>
+
+		<p class="motto">Knowledge and Service · Est. 1951</p>
+	</section>
+
+	<section class="panel">
+		<div class="form-wrap">
+			<h2>Create your account</h2>
+			<p class="lead">For PSG Tech alumni, students and faculty</p>
+
+			{% if message %}
+			<div class="alert" role="alert">{{ message }}</div>
+			{% endif %}
+
+			<form action="/postsignUp/" method="post">
+				{% csrf_token %}
+
+				<div class="role-switch" role="radiogroup" aria-label="I am">
+					<label><input type="radio" name="role" value="alumni" {% if role == "alumni" %}checked{% endif %}><span>Alumni</span></label>
+					<label><input type="radio" name="role" value="student" {% if role == "student" %}checked{% endif %}><span>Student</span></label>
+					<label><input type="radio" name="role" value="faculty" {% if role == "faculty" %}checked{% endif %}><span>Faculty</span></label>
+				</div>
+
+				<div class="row">
+					<div>
+						<label for="firstname">First name</label>
+						<input type="text" id="firstname" name="firstname" placeholder="Priya" value="{{ form.firstname }}" autocomplete="given-name" required>
+					</div>
+					<div>
+						<label for="lastname">Last name</label>
+						<input type="text" id="lastname" name="lastname" placeholder="Raman" value="{{ form.lastname }}" autocomplete="family-name" required>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="oemail">Email address</label>
+					<input type="email" id="oemail" name="oemail" placeholder="you@example.com" value="{{ form.oemail }}" autocomplete="email" required>
+				</div>
+
+				<div class="field" data-for="faculty">
+					<label for="designation">Designation</label>
+					<input type="text" id="designation" name="designation" placeholder="Assistant Professor" value="{{ form.designation }}" required>
+				</div>
+
+				<div class="row" data-for="student alumni">
+					<div>
+						<label for="roll_number">Roll number</label>
+						<input type="text" id="roll_number" name="roll_number" placeholder="20MX101" value="{{ form.roll_number }}" required>
+					</div>
+					<div>
+						<label for="phone">Phone</label>
+						<input type="tel" id="phone" name="phone" placeholder="98765 43210" value="{{ form.phone }}" autocomplete="tel" required>
+					</div>
+				</div>
+
+				<div class="row" data-for="student alumni">
+					<div>
+						<label for="department">Department</label>
+						<select name="department" id="department" required>
+							<option value="" disabled {% if not form.department %}selected{% endif %}>Select</option>
+							<option value="MCA" {% if form.department == "MCA" %}selected{% endif %}>MCA</option>
+							<option value="Applied Mathematics" {% if form.department == "Applied Mathematics" %}selected{% endif %}>Applied Mathematics</option>
+							<option value="Aerospace Engineering" {% if form.department == "Aerospace Engineering" %}selected{% endif %}>Aerospace Engineering</option>
+							<option value="Chemical Engineering" {% if form.department == "Chemical Engineering" %}selected{% endif %}>Chemical Engineering</option>
+							<option value="Civil Engineering" {% if form.department == "Civil Engineering" %}selected{% endif %}>Civil Engineering</option>
+							<option value="Computer Science and Engineering" {% if form.department == "Computer Science and Engineering" %}selected{% endif %}>Computer Science and Engineering</option>
+							<option value="Electrical and Electronics Engineering" {% if form.department == "Electrical and Electronics Engineering" %}selected{% endif %}>Electrical and Electronics Engineering</option>
+							<option value="Electronics and Communication Engineering" {% if form.department == "Electronics and Communication Engineering" %}selected{% endif %}>Electronics and Communication Engineering</option>
+							<option value="Information Technology" {% if form.department == "Information Technology" %}selected{% endif %}>Information Technology</option>
+							<option value="Mechanical Engineering" {% if form.department == "Mechanical Engineering" %}selected{% endif %}>Mechanical Engineering</option>
+							<option value="Metallurgical and Materials Engineering" {% if form.department == "Metallurgical and Materials Engineering" %}selected{% endif %}>Metallurgical and Materials Engineering</option>
+							<option value="Textile Engineering" {% if form.department == "Textile Engineering" %}selected{% endif %}>Textile Engineering</option>
+						</select>
+					</div>
+					<div>
+						<label for="batch">Graduation year</label>
+						<input type="number" id="batch" name="batch" placeholder="2020" min="1951" max="2040" value="{{ form.batch }}" required>
+					</div>
+				</div>
+
+				<div class="field">
+					<label for="password1">Password</label>
+					<input type="password" id="password1" name="password1" placeholder="At least 8 characters" minlength="8" autocomplete="new-password" required>
+					<div class="meter" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+					<p class="meter-text" id="meterText" aria-live="polite"></p>
+				</div>
+
+				<label class="agree">
+					<input type="checkbox" name="agree" required>
+					I agree to the community guidelines and privacy policy
+				</label>
+
+				<button type="submit" class="btn">Continue</button>
+			</form>
+
+			<p class="signin">Already a member? <a id="signinLink" href="{% url 'login' %}">Sign in</a></p>
+		</div>
+	</section>
+
+</main>
+
+<script>
+	// Show only the fields for the chosen role; disabled fields are skipped by validation and not submitted
+	const signinUrl = "{% url 'login' %}";
+	function applyRole() {
+		const role = document.querySelector('input[name="role"]:checked').value;
+		document.querySelectorAll('[data-for]').forEach(group => {
+			const on = group.dataset.for.split(' ').includes(role);
+			group.hidden = !on;
+			group.querySelectorAll('input, select').forEach(el => el.disabled = !on);
+		});
+		document.getElementById('signinLink').href = signinUrl + '?role=' + role;
+	}
+	document.querySelectorAll('input[name="role"]').forEach(r => r.addEventListener('change', applyRole));
+	applyRole();
+
+	const pw = document.getElementById('password1');
+	const bars = document.querySelectorAll('.meter span');
+	const text = document.getElementById('meterText');
+	const levels = [
+		{ label: '', color: '#e5e7eb', bars: 0 },
+		{ label: 'Weak — use at least 8 characters', color: '#dc2626', bars: 1 },
+		{ label: 'Fair — mix upper and lower case letters', color: '#f59e0b', bars: 1 },
+		{ label: 'Good — add a number', color: '#f59e0b', bars: 2 },
+		{ label: 'Strong — add a symbol to make it stronger', color: '#15803d', bars: 3 },
+		{ label: 'Very strong', color: '#15803d', bars: 4 },
+	];
+
+	pw.addEventListener('input', () => {
+		const v = pw.value;
+		let score = 0;
+		if (v.length) {
+			score = 1;
+			if (v.length >= 8) score++;
+			if (v.length >= 8 && /[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
+			if (score === 3 && /\d/.test(v)) score++;
+			if (score === 4 && /[^A-Za-z0-9]/.test(v)) score++;
+		}
+		const level = levels[score];
+		bars.forEach((bar, i) => {
+			bar.style.background = i < level.bars ? level.color : '#e5e7eb';
+		});
+		text.textContent = level.label;
+	});
+</script>
+</body>
+</html>

@@ -1,0 +1,406 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{% block title %}AlumniHub{% endblock %} | AlumniHub</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+	:root {
+		--navy: #102b5e;
+		--navy-dark: #0c2350;
+		--gold: #f5b82e;
+		--ink: #111827;
+		--muted: #4b5563;
+		--soft: #6b7280;
+		--line: #e5e7eb;
+		--bg: #f3f5fa;
+		--tint: #e8edf7;
+		--sidebar-w: 236px;
+	}
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+		color: var(--ink);
+		background: var(--bg);
+		min-height: 100vh;
+	}
+	a { color: inherit; }
+	svg { flex-shrink: 0; }
+
+	/* ---------- Sidebar ---------- */
+	.sidebar {
+		position: fixed;
+		inset: 0 auto 0 0;
+		width: var(--sidebar-w);
+		background: var(--navy);
+		color: #fff;
+		display: flex;
+		flex-direction: column;
+		padding: 22px 16px 20px;
+		z-index: 30;
+		transition: transform .2s;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 0 8px;
+		text-decoration: none;
+		color: #fff;
+	}
+	.brand-mark {
+		width: 40px; height: 40px;
+		border-radius: 10px;
+		background: #fff;
+		display: grid;
+		place-items: center;
+	}
+	.brand-name { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+	.menu-label {
+		margin: 30px 10px 10px;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		color: rgba(255, 255, 255, 0.6);
+	}
+	.nav { display: grid; gap: 4px; }
+	.nav a {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 11px 12px;
+		border-radius: 10px;
+		font-size: 15px;
+		font-weight: 600;
+		text-decoration: none;
+		color: rgba(255, 255, 255, 0.92);
+		transition: background .15s;
+	}
+	.nav a:hover { background: rgba(255, 255, 255, 0.08); }
+	.nav a.active { background: #fff; color: var(--navy); }
+	.nav .badge {
+		margin-left: auto;
+		min-width: 22px; height: 22px;
+		padding: 0 6px;
+		border-radius: 999px;
+		background: var(--gold);
+		color: var(--navy);
+		font-size: 12px;
+		font-weight: 800;
+		display: grid;
+		place-items: center;
+	}
+	.nav-bottom { margin-top: auto; }
+
+	/* ---------- Top bar ---------- */
+	.main { margin-left: var(--sidebar-w); min-height: 100vh; }
+	.topbar {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		height: 70px;
+		padding: 0 32px;
+		background: #fff;
+		border-bottom: 1px solid var(--line);
+	}
+	.menu-btn {
+		display: none;
+		background: none;
+		border: 0;
+		padding: 6px;
+		cursor: pointer;
+		color: var(--ink);
+	}
+	.search {
+		flex: 1;
+		max-width: 440px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		height: 42px;
+		padding: 0 14px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: #f9fafb;
+		color: var(--soft);
+	}
+	.search:focus-within { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 43, 94, 0.12); }
+	.search input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		font-size: 15px;
+		color: var(--ink);
+		outline: none;
+	}
+	.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+	.bell {
+		position: relative;
+		width: 42px; height: 42px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		display: grid;
+		place-items: center;
+		color: var(--ink);
+	}
+	.bell .dot {
+		position: absolute;
+		top: 9px; right: 10px;
+		width: 8px; height: 8px;
+		border-radius: 50%;
+		background: #dc2626;
+		border: 2px solid #fff;
+		box-sizing: content-box;
+	}
+	.me { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+	.avatar {
+		width: 42px; height: 42px;
+		border-radius: 50%;
+		background: var(--gold);
+		color: var(--navy);
+		font-weight: 800;
+		font-size: 15px;
+		display: grid;
+		place-items: center;
+		object-fit: cover;
+	}
+	.me-name { font-weight: 700; font-size: 15px; line-height: 1.2; }
+	.me-sub { font-size: 13px; color: var(--soft); }
+
+	.content { padding: 28px 32px 40px; max-width: 1360px; }
+
+	/* ---------- Shared pieces ---------- */
+	.card {
+		background: #fff;
+		border: 1px solid var(--line);
+		border-radius: 16px;
+	}
+	.link { color: var(--navy); font-weight: 700; text-decoration: none; font-size: 14px; }
+	.link:hover { text-decoration: underline; }
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 44px;
+		padding: 0 20px;
+		border-radius: 10px;
+		background: var(--navy);
+		color: #fff;
+		font-weight: 700;
+		font-size: 15px;
+		text-decoration: none;
+		border: 0;
+		cursor: pointer;
+	}
+	.btn:hover { background: var(--navy-dark); }
+	.empty { color: var(--soft); font-size: 14px; padding: 6px 0; }
+	.page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
+	.page-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+	.page-sub { margin-top: 4px; color: var(--muted); }
+	.btn-outline { background: #fff; color: var(--navy); border: 1px solid #c9d1e0; }
+	.btn-outline:hover { background: #f3f5fa; }
+	.btn-sm { height: 36px; padding: 0 14px; font-size: 14px; }
+	.alert { margin-bottom: 18px; padding: 12px 16px; border-radius: 10px; font-weight: 500; font-size: 14px; }
+	.alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+	.alert-ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+	.field label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+	.field + .field { margin-top: 14px; }
+	.input, select.input, textarea.input {
+		width: 100%;
+		height: 44px;
+		padding: 0 12px;
+		border: 1px solid #d6dae1;
+		border-radius: 10px;
+		font: inherit;
+		font-size: 15px;
+		color: var(--ink);
+		background: #fff;
+	}
+	textarea.input { height: auto; min-height: 120px; padding: 10px 12px; resize: vertical; line-height: 1.5; }
+	.input:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(16, 43, 94, 0.12); }
+	.input[readonly] { background: #f3f4f6; color: var(--muted); }
+	.hint { font-size: 13px; color: var(--soft); margin-top: 4px; }
+	.chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--tint); color: var(--navy); font-size: 12px; font-weight: 700; }
+	.chip-gold { background: #fdf1d3; color: #7a5400; }
+	.chip-new { background: #fee2e2; color: #b91c1c; }
+	.initials { width: 40px; height: 40px; border-radius: 50%; background: var(--tint); color: var(--navy); font-size: 14px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; object-fit: cover; }
+	.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: #e9edf4; flex-wrap: wrap; }
+	.seg a { padding: 7px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #4b5563; text-decoration: none; }
+	.seg a.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(16, 43, 94, 0.15); }
+	.seg .count { margin-left: 4px; color: #b91c1c; }
+
+	.backdrop { display: none; }
+
+	@media (max-width: 960px) {
+		.sidebar { transform: translateX(-100%); }
+		body.menu-open .sidebar { transform: none; }
+		body.menu-open .backdrop {
+			display: block;
+			position: fixed;
+			inset: 0;
+			background: rgba(17, 24, 39, 0.4);
+			z-index: 25;
+		}
+		.main { margin-left: 0; }
+		.menu-btn { display: block; }
+		.topbar { padding: 0 16px; gap: 10px; }
+		.me-text { display: none; }
+		.content { padding: 20px 16px 32px; }
+	}
+	/* Thin progress bar while a page loads in the background */
+	body.is-loading::before {
+		content: "";
+		position: fixed;
+		top: 0; left: 0;
+		height: 3px;
+		width: 100%;
+		z-index: 100;
+		background: linear-gradient(90deg, var(--gold) 0 40%, transparent 40%);
+		background-size: 250% 100%;
+		animation: loading 1s linear infinite;
+	}
+	@keyframes loading { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+</style>
+<script src="{% static 'js/htmx.min.js' %}"></script>
+{% if not is_faculty %}<script src="{% static 'js/chat-client.js' %}"></script>{% endif %}
+<script>
+	// Member pages load in the background and only the page body is swapped,
+	// so the browser never does a full reload when moving between them.
+	htmx.config.historyCacheSize = 0;          // don't keep copies of pages (chats, profiles) in browser storage
+	htmx.config.refreshOnHistoryMiss = false;  // Back/Forward re-fetch the page in the background instead
+
+	document.addEventListener('htmx:beforeRequest', () => document.body.classList.add('is-loading'));
+	document.addEventListener('htmx:afterRequest', () => document.body.classList.remove('is-loading'));
+
+	// Anything that isn't a member page (login after a session expires, older pages): load it normally
+	document.addEventListener('htmx:beforeSwap', (e) => {
+		const xhr = e.detail.xhr;
+		if (xhr.status >= 200 && xhr.status < 300 && !xhr.responseText.includes('data-app-shell')) {
+			e.detail.shouldSwap = false;
+			window.location.assign(xhr.responseURL || e.detail.pathInfo.requestPath);
+		}
+	});
+	document.addEventListener('htmx:responseError', (e) => {
+		if ((e.detail.requestConfig.verb || 'get') === 'get') window.location.assign(e.detail.pathInfo.requestPath);
+		else alert('Something went wrong. Please try again.');
+	});
+	document.addEventListener('htmx:sendError', () => alert("Couldn't reach the server. Check your connection."));
+
+	// Mobile menu (delegated, so it keeps working after every swap)
+	function setMenu(open) {
+		document.body.classList.toggle('menu-open', open);
+		const btn = document.getElementById('menuBtn');
+		if (btn) btn.setAttribute('aria-expanded', open);
+	}
+	document.addEventListener('click', (e) => {
+		if (e.target.closest('#menuBtn')) setMenu(!document.body.classList.contains('menu-open'));
+		else if (e.target.closest('#backdrop')) setMenu(false);
+	});
+	document.addEventListener('htmx:afterSwap', () => setMenu(false));
+</script>
+</head>
+<body hx-boost="true" hx-sync="body:replace" data-app-shell data-uid="{{ session_id }}">
+<style>{% block styles %}{% endblock %}</style>
+
+<aside class="sidebar" id="sidebar">
+	<a class="brand" href="{% if is_faculty %}{% url 'faculty_mainpage' %}{% elif is_alumni %}{% url 'alumni_mainpage' %}{% else %}{% url 'welcome' %}{% endif %}">
+		<span class="brand-mark">
+			<svg width="24" height="27" viewBox="0 0 38 42" aria-hidden="true">
+				<path d="M19 1 3 6.5v13.2C3 30.3 9.8 37.9 19 41c9.2-3.1 16-10.7 16-21.3V6.5L19 1Z" fill="#102b5e"/>
+				<text x="19" y="22" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="800" fill="#f5b82e">PSG</text>
+			</svg>
+		</span>
+		<span class="brand-name">AlumniHub</span>
+	</a>
+
+	<p class="menu-label">MENU</p>
+	<nav class="nav" aria-label="Main">
+		<a href="{% if is_faculty %}{% url 'faculty_mainpage' %}{% elif is_alumni %}{% url 'alumni_mainpage' %}{% else %}{% url 'welcome' %}{% endif %}" class="{% if active == 'home' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
+			Home
+		</a>
+		<a href="{% url 'alumni_list' %}" class="{% if active == 'directory' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+			Directory
+		</a>
+		<a href="{% url 'notification_history' %}" class="{% if active == 'events' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+			News &amp; Events
+		</a>
+		<a href="{% url 'jobs' %}" class="{% if active == 'jobs' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+			Jobs
+		</a>
+		{% if not is_faculty %}
+		<a data-nav="messages" href="{% url 'roll' %}" class="{% if active == 'messages' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/></svg>
+			Messages
+			{% if unread_messages %}<span class="badge" aria-label="{{ unread_messages }} unread">{{ unread_messages }}</span>{% endif %}
+		</a>
+		{% endif %}
+		<a href="{% url 'interview_exp' %}" class="{% if active == 'interviews' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+			Interview Experiences
+		</a>
+		<a href="{% if is_faculty %}{% url 'add_questions' %}{% elif is_alumni %}{% url 'category_a' %}{% else %}{% url 'category' %}{% endif %}" class="{% if active == 'quiz' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+			{% if is_faculty %}Quizzes{% else %}Quiz{% endif %}
+		</a>
+	</nav>
+
+	<nav class="nav nav-bottom" aria-label="Account">
+		<a href="{% if is_faculty %}{% url 'f_update_profile' %}{% else %}{% url 'detail_card' %}{% endif %}" class="{% if active == 'profile' %}active{% endif %}">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+			My profile
+		</a>
+		<a href="{% if is_faculty %}{% url 'faculty_logout' %}{% elif is_alumni %}{% url 'alumni_logout' %}{% else %}{% url 'logout' %}{% endif %}" hx-boost="false">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+			Log out
+		</a>
+	</nav>
+</aside>
+<div class="backdrop" id="backdrop"></div>
+
+<div class="main">
+	<header class="topbar">
+		<button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
+			<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+		</button>
+		<form class="search" action="{% url 'search' %}" method="get" role="search">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+			<input type="search" name="q" value="{{ query|default:'' }}" placeholder="Search alumni, jobs, events…" aria-label="Search alumni, jobs, events" minlength="2">
+		</form>
+		<div class="topbar-right">
+			<a class="bell" href="{% url 'notification_history' %}" aria-label="Notifications{% if notification_count %}, {{ notification_count }} unseen{% endif %}">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+				{% if notification_count %}<span class="dot"></span>{% endif %}
+			</a>
+			<div class="me">
+				{% if me.photo %}
+				<img class="avatar" src="{{ me.photo }}" alt="">
+				{% else %}
+				<span class="avatar" aria-hidden="true">{{ me.initials }}</span>
+				{% endif %}
+				<span class="me-text">
+					<span class="me-name">{{ me.name }}</span><br>
+					<span class="me-sub">{{ me.role }}{% if me.department %} · {{ me.department }}{% endif %}</span>
+				</span>
+			</div>
+		</div>
+	</header>
+
+	<main class="content">
+		{% block content %}{% endblock %}
+	</main>
+</div>
+
+</body>
+</html>

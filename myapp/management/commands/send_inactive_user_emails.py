@@ -1,24 +1,12 @@
 from django.core.management.base import BaseCommand
 import datetime
-import pyrebase
+import os
+from django.conf import settings
 import schedule
 import time
 from email.message import EmailMessage
 import smtplib
-config = {
-    'apiKey': "AIzaSyDVXhouxFLB3wvUrXzkYS0lasnppSijJjU",
-    'authDomain': "myfirst-f209c.firebaseapp.com",
-    'projectId': "myfirst-f209c",
-    'databaseURL': "https://myfirst-f209c-default-rtdb.firebaseio.com/",
-    'storageBucket': "myfirst-f209c.appspot.com",
-    'messagingSenderId': "1083995112715",
-    'appId': "1:1083995112715:web:4d8b25edd10e5d2a024e0e",
-    'measurementId': "G-FJ3CW3KRMS"
-}
-
-firebase=pyrebase.initialize_app(config)
-authe = firebase.auth()
-database=firebase.database()
+from myapp.firebase import authe, database  # shared Firebase setup
 
 def send_inactive_user_emails():
     now = datetime.datetime.now(datetime.timezone.utc)  # make now offset-aware with UTC timezone

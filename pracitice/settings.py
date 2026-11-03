@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/4.0/ref/settings/
 from pathlib import Path
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -20,24 +22,36 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-=gjs)whs9jusc2yo+p6j1ff6!!9(j4urp1tal9puy)(6obj6%+'
+# Production reads its settings from environment variables (see DEPLOY.md);
+# without them, these defaults give the local development setup.
+DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+_DEV_SECRET_KEY = 'django-insecure-=gjs)whs9jusc2yo+p6j1ff6!!9(j4urp1tal9puy)(6obj6%+'
+SECRET_KEY = os.environ.get('SECRET_KEY', _DEV_SECRET_KEY)
+if not DEBUG and SECRET_KEY == _DEV_SECRET_KEY:
+    raise ImproperlyConfigured("Set the SECRET_KEY environment variable for production (DEBUG=False).")
 
-ALLOWED_HOSTS = ['*']
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. alumnihub.onrender.com) automatically
+_render_host = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '' if not DEBUG else '*').split(',') if h.strip()]
+if _render_host:
+    ALLOWED_HOSTS.append(_render_host)
+CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ('*', 'localhost', '127.0.0.1')]
+
+# Behind the host's HTTPS proxy: trust its scheme header, force HTTPS, and tell browsers to stick to it
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = not DEBUG
+SECURE_HSTS_SECONDS = 0 if DEBUG else 60 * 60 * 24 * 30
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
+    'daphne',  # must come first: runserver then serves HTTP + WebSockets (ASGI)
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'channels',
     'myapp',
       
 ]
@@ -45,10 +59,10 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves /static/ (Daphne doesn't)
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     
@@ -68,7 +82,6 @@ TEMPLATES = [
             'context_processors': [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 
             ],
@@ -77,13 +90,23 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'pracitice.wsgi.application'
-# ASGI_APPLICATION = 'pracitice.asgi.application'
+ASGI_APPLICATION = 'pracitice.asgi.application'
+
+# Real-time chat: Redis carries messages between server processes (Django Channels)
+REDIS_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {'hosts': [REDIS_URL]},
+    },
+}
+# Origins allowed to open the chat WebSocket (comma-separated in production, e.g. https://alumnihub.example.com)
+CHAT_ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
+    'CHAT_ALLOWED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000').split(',') if o.strip()]
+if _render_host:
+    CHAT_ALLOWED_ORIGINS.append(f"https://{_render_host}")
 
 
-STATIC_URL = '/static/'
-STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'static')
-]
 
 CRONJOBS = [    ('0 0 * * *', 'manage.py send_inactive_user_emails'),]
 
@@ -91,31 +114,9 @@ CRONJOBS = [    ('0 0 * * *', 'manage.py send_inactive_user_emails'),]
 # Database
 # https://docs.djangoproject.com/en/4.0/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-
-
-# Password validation
-# https://docs.djangoproject.com/en/4.0/ref/settings/#auth-password-validators
-
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
-]
+# No SQL database: all data lives in Firebase (Realtime Database + Storage),
+# see myapp/store.py. Sessions are stored in Firebase too (myapp/firebase_sessions.py).
+DATABASES = {}
 
 
 # Internationalization
@@ -134,18 +135,29 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/4.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')   # `python manage.py collectstatic` target for deployment
+# In development WhiteNoise serves straight from the app folders; in production from STATIC_ROOT
+WHITENOISE_USE_FINDERS = DEBUG
+if not DEBUG:  # compressed, cache-busted file names from collectstatic
+    STORAGES = {"staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.0/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-SESSION_ENGINE = 'django.contrib.sessions.backends.cache'
-SESSION_CACHE_ALIAS = 'default'
+# Sessions are stored server-side in the Firebase Realtime Database so they survive
+# restarts and are shared by every gunicorn worker. The session identifies a signed-in user.
+SESSION_ENGINE = 'myapp.firebase_sessions'
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14   # "Keep me signed in": 2 weeks
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SECURE = not DEBUG        # HTTPS-only cookies once deployed
+CSRF_COOKIE_SECURE = not DEBUG
 
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media/')
+
+# Uploaded files are stored in Firebase Storage (myapp/store.py), never on local disk.
 
 LOGIN_URL='/'
 

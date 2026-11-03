@@ -1,0 +1,90 @@
+{% extends "student/base.html" %}
+
+{% block title %}Search{% endblock %}
+
+{% block styles %}
+	.search-title { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+	.search-sub { margin-top: 4px; color: var(--muted); }
+	.results { margin-top: 22px; display: grid; gap: 22px; }
+	.results .card { padding: 22px; }
+	.results h2 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+	.results h2 small { color: var(--soft); font-weight: 600; font-size: 14px; }
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		padding: 12px 0;
+		border-top: 1px solid #f0f1f4;
+	}
+	.row:first-of-type { border-top: 0; }
+	.initials {
+		width: 38px; height: 38px;
+		border-radius: 50%;
+		background: var(--tint);
+		color: var(--navy);
+		font-size: 13px;
+		font-weight: 800;
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+	.row-title { font-weight: 700; }
+	.row-sub { color: var(--muted); font-size: 14px; }
+{% endblock %}
+
+{% block content %}
+	<h1 class="search-title">Search</h1>
+	{% if query|length >= 2 %}
+	<p class="search-sub">Results for “{{ query }}”</p>
+	{% else %}
+	<p class="search-sub">Type at least 2 characters to search people, jobs and events.</p>
+	{% endif %}
+
+	{% if query|length >= 2 %}
+	<div class="results">
+		<section class="card">
+			<h2>People <small>{{ results.people|length }}</small></h2>
+			{% for p in results.people %}
+			<div class="row">
+				<span class="initials" aria-hidden="true">{{ p.initials }}</span>
+				<div>
+					<div class="row-title">{{ p.name }}</div>
+					<div class="row-sub">{{ p.role }}{% if p.roll %} · {{ p.roll }}{% endif %}{% if p.department %} · {{ p.department }}{% endif %}{% if p.batch %} · Batch {{ p.batch }}{% endif %}{% if p.workingat %} · {{ p.workingat }}{% endif %}</div>
+				</div>
+			</div>
+			{% empty %}
+			<p class="empty">No people found.</p>
+			{% endfor %}
+			{% if results.people %}<p style="margin-top:10px"><a class="link" href="{% url 'alumni_list' %}">Open the directory</a></p>{% endif %}
+		</section>
+
+		<section class="card">
+			<h2>Jobs <small>{{ results.jobs|length }}</small></h2>
+			{% for j in results.jobs %}
+			<a class="row" href="{% url 'jobs' %}" style="text-decoration:none">
+				<div>
+					<div class="row-title">{{ j.role }}</div>
+					<div class="row-sub">{{ j.company }}{% if j.posted_by %} · Posted by {{ j.posted_by }}{% endif %}{% if j.interview_date %} · Interview {{ j.interview_date }}{% endif %}</div>
+				</div>
+			</a>
+			{% empty %}
+			<p class="empty">No jobs found.</p>
+			{% endfor %}
+		</section>
+
+		<section class="card">
+			<h2>Events <small>{{ results.events|length }}</small></h2>
+			{% for e in results.events %}
+			<a class="row" href="{% url 'notification_history' %}" style="text-decoration:none">
+				<div>
+					<div class="row-title">{{ e.title }}</div>
+					<div class="row-sub">{{ e.when }}</div>
+				</div>
+			</a>
+			{% empty %}
+			<p class="empty">No events found.</p>
+			{% endfor %}
+		</section>
+	</div>
+	{% endif %}
+{% endblock %}

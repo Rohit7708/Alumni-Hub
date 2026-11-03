@@ -1,0 +1,48 @@
+{% extends "student/base.html" %}
+
+{% block title %}{{ person.name }}: {{ cat.title }}{% endblock %}
+
+{% block styles %}
+	.back { margin-bottom: 16px; display: inline-block; }
+	.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 760px; }
+	.stat { padding: 16px 18px; }
+	.stat-label { color: var(--muted); font-size: 14px; }
+	.stat-value { font-size: 26px; font-weight: 800; }
+	.answers { margin-top: 20px; overflow: hidden; max-width: 860px; }
+	.row { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 16px 20px; border-top: 1px solid #f0f1f4; }
+	.row:first-child { border-top: 0; }
+	.q { font-weight: 700; }
+	.a { color: var(--muted); font-size: 14px; }
+	.ok { background: #dcfce7; color: #15803d; } .bad { background: #fee2e2; color: #b91c1c; } .skip { background: #f3f4f6; color: #4b5563; }
+	@media (max-width: 720px) { .summary { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+	<a class="link back" href="{% url 'view_result' cat.id %}">← {{ cat.title }} results</a>
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">{{ person.name }}</h1>
+			<p class="page-sub">{{ person.role }}{% if person.roll %} · {{ person.roll }}{% endif %}{% if person.batch %} · Batch {{ person.batch }}{% endif %} · {{ cat.title }}</p>
+		</div>
+	</div>
+
+	<section class="summary" aria-label="Score">
+		<div class="card stat"><div class="stat-label">Correct</div><div class="stat-value">{{ score.right }}/{{ score.total }}</div></div>
+		<div class="card stat"><div class="stat-label">Answered</div><div class="stat-value">{{ score.attempted }}</div></div>
+		<div class="card stat"><div class="stat-label">Skipped</div><div class="stat-value">{{ score.skipped }}</div></div>
+	</section>
+
+	<section class="card answers" aria-label="Answers">
+		{% for row in score.rows %}
+		<div class="row">
+			<div class="q">{{ row.question }}</div>
+			<span class="chip {% if row.right_answer == 'Not Submitted' %}skip{% elif row.right_answer == row.question.right_opt %}ok{% else %}bad{% endif %}" style="grid-row: span 2; align-self: center">
+				{% if row.right_answer == 'Not Submitted' %}Skipped{% elif row.right_answer == row.question.right_opt %}Correct{% else %}Wrong{% endif %}
+			</span>
+			<div class="a">Answer: {{ row.right_answer }} · Correct: {{ row.question.right_opt }}</div>
+		</div>
+		{% empty %}
+		<p class="empty" style="padding:20px">No answers yet.</p>
+		{% endfor %}
+	</section>
+{% endblock %}

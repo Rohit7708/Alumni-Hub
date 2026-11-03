@@ -1,0 +1,14 @@
+[run]
+source = myapp, pracitice
+omit =
+    myapp/tests/*
+    myapp/testing/*
+    myapp/management/commands/migrate_*.py
+    myapp/management/commands/inactive_update.py
+    myapp/management/commands/send_inactive_user_emails.py
+    pracitice/wsgi.py
+    pracitice/settings_e2e.py
+
+[report]
+show_missing = False
+skip_covered = False

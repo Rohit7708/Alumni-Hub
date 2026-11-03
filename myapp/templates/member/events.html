@@ -1,0 +1,81 @@
+{% extends "student/base.html" %}
+
+{% block title %}News & Events{% endblock %}
+
+{% block styles %}
+	.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
+	.list { display: grid; gap: 12px; margin-top: 16px; }
+	.event {
+		display: flex; gap: 16px; align-items: flex-start;
+		padding: 16px 18px; text-decoration: none;
+	}
+	.event:hover { border-color: #b8c1d3; }
+	.date { width: 56px; padding: 7px 0; border-radius: 10px; background: var(--tint); color: var(--navy); text-align: center; line-height: 1.1; flex-shrink: 0; }
+	.date small { display: block; font-size: 11px; font-weight: 700; }
+	.date strong { font-size: 21px; font-weight: 800; }
+	.event-title { font-weight: 800; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	.event-when { color: var(--muted); font-size: 14px; margin-top: 2px; }
+	.event-desc { color: var(--ink); font-size: 14px; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+	.post { padding: 22px; position: sticky; top: 90px; }
+	.post h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+	.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+	.dates .field + .field { margin-top: 0; }
+	@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .post { position: static; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">News &amp; Events</h1>
+			<p class="page-sub">Announcements from faculty, alumni and students</p>
+		</div>
+	</div>
+	{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+	{% if message %}<div class="alert alert-ok" role="status">{{ message }}</div>{% endif %}
+
+	<div class="layout">
+		<section aria-label="Events">
+			<nav class="seg" aria-label="Filter events">
+				<a href="?tab=all" class="{% if tab == 'all' %}on{% endif %}">All</a>
+				<a href="?tab=faculty" class="{% if tab == 'faculty' %}on{% endif %}">Faculty{% if unseen.faculty %}<span class="count">{{ unseen.faculty }}</span>{% endif %}</a>
+				<a href="?tab=alumni" class="{% if tab == 'alumni' %}on{% endif %}">Alumni{% if unseen.alumni %}<span class="count">{{ unseen.alumni }}</span>{% endif %}</a>
+				<a href="?tab=student" class="{% if tab == 'student' %}on{% endif %}">Students{% if unseen.student %}<span class="count">{{ unseen.student }}</span>{% endif %}</a>
+				<a href="?tab=mine" class="{% if tab == 'mine' %}on{% endif %}">My posts</a>
+			</nav>
+
+			<div class="list">
+				{% for e in events %}
+				<a class="card event" href="{% url 'event_detail' e.id %}">
+					<div class="date"><small>{{ e.month }}</small><strong>{{ e.day }}</strong></div>
+					<div>
+						<div class="event-title">{{ e.title }}{% if e.unseen %} <span class="chip chip-new">New</span>{% endif %}{% if e.source %} <span class="chip">{{ e.source }}</span>{% endif %}</div>
+						<div class="event-when">{{ e.when }}</div>
+						{% if e.description %}<div class="event-desc">{{ e.description }}</div>{% endif %}
+					</div>
+				</a>
+				{% empty %}
+				<p class="empty">{% if tab == 'mine' %}You haven't posted any events yet.{% else %}No events here yet.{% endif %}</p>
+				{% endfor %}
+			</div>
+		</section>
+
+		<aside>
+			<form class="card post" method="post" enctype="multipart/form-data">
+				{% csrf_token %}
+				<h2>Post an event</h2>
+				<div class="field"><label for="title">Title</label><input class="input" id="title" name="title" value="{{ form.title|default:'' }}" required maxlength="150"></div>
+				<div class="field"><label for="des">Description</label><textarea class="input" id="des" name="des" maxlength="4000">{{ form.des|default:'' }}</textarea></div>
+				<div class="field dates">
+					<div class="field"><label for="startdate">Starts</label><input class="input" id="startdate" name="startdate" type="date" value="{{ form.startdate|default:'' }}" required></div>
+					<div class="field"><label for="enddate">Ends</label><input class="input" id="enddate" name="enddate" type="date" value="{{ form.enddate|default:'' }}"></div>
+				</div>
+				<div class="field">
+					<label for="attachment">Attachment</label>
+					<input id="attachment" name="attachment" type="file" accept=".pdf,.doc,.docx,image/*">
+					<p class="hint">Optional. PDF, Word or image, up to 10 MB.</p>
+				</div>
+				<div class="field"><button class="btn" type="submit" style="width:100%">Post event</button></div>
+			</form>
+		</aside>
+	</div>
+{% endblock %}

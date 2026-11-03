@@ -1,0 +1,89 @@
+{% extends "student/base.html" %}
+
+{% block title %}Interview Experiences{% endblock %}
+
+{% block styles %}
+	.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 22px; align-items: start; }
+	.companies { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+	.companies a { padding: 7px 14px; border-radius: 999px; border: 1px solid #d6dae1; background: #fff; text-decoration: none; font-size: 14px; font-weight: 600; color: #374151; }
+	.companies a.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+	.exp { padding: 20px; }
+	.exp + .exp { margin-top: 14px; }
+	.exp-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+	.exp-company { font-weight: 800; font-size: 17px; }
+	.exp-by { color: var(--muted); font-size: 14px; margin-top: 2px; }
+	.exp-body { margin-top: 12px; line-height: 1.7; white-space: pre-line; }
+	.exp-body.clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+	.more { margin-top: 8px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+	.share { padding: 22px; position: sticky; top: 90px; }
+	.share h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+	@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } .share { position: static; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Interview Experiences</h1>
+			<p class="page-sub">Learn how interviews went at each company, straight from seniors</p>
+		</div>
+	</div>
+	{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+	{% if message %}<div class="alert alert-ok" role="status">{{ message }}</div>{% endif %}
+
+	<div class="layout">
+		<section aria-label="Experiences">
+			{% if companies %}
+			<nav class="companies" aria-label="Filter by company">
+				<a href="{% url 'interview_exp' %}" class="{% if not company %}on{% endif %}">All companies</a>
+				{% for c in companies %}<a href="?company={{ c|urlencode }}" class="{% if company|lower == c|lower %}on{% endif %}">{{ c }}</a>{% endfor %}
+			</nav>
+			{% endif %}
+
+			{% for e in experiences %}
+			<article class="card exp">
+				<div class="exp-head">
+					<span class="initials" aria-hidden="true">{{ e.company|slice:":1"|upper }}</span>
+					<div>
+						<div class="exp-company">{{ e.company }}</div>
+						<div class="exp-by">{% if e.name %}{{ e.name }}{% endif %}{% if e.role %} · {{ e.role }}{% endif %}{% if e.roll %} · {{ e.roll }}{% endif %}</div>
+					</div>
+				</div>
+				<p class="exp-body clamped">{{ e.exp }}</p>
+				<button class="link more" type="button" hidden>Read more</button>
+			</article>
+			{% empty %}
+			<p class="empty">{% if company %}No experiences for {{ company }} yet.{% else %}No experiences shared yet. Be the first!{% endif %}</p>
+			{% endfor %}
+		</section>
+
+		<aside>
+			{% if not is_faculty %}
+			<form class="card share" method="post" action="{% url 'interview_exp' %}">
+				{% csrf_token %}
+				<h2>Share your experience</h2>
+				<div class="field"><label for="company">Company</label><input class="input" id="company" name="company" list="company-list" value="{{ form.company|default:'' }}" required maxlength="120"></div>
+				<datalist id="company-list">{% for c in companies %}<option value="{{ c }}">{% endfor %}</datalist>
+				<div class="field"><label for="exp">Your experience</label><textarea class="input" id="exp" name="exp" required maxlength="6000" placeholder="Rounds, questions asked, tips…">{{ form.exp|default:'' }}</textarea></div>
+				<p class="hint">Posted with your name and roll number.</p>
+				<div class="field"><button class="btn" type="submit" style="width:100%">Share</button></div>
+			</form>
+			{% endif %}
+		</aside>
+	</div>
+
+	<script>
+	(() => {
+		document.querySelectorAll('.exp').forEach(card => {
+			const body = card.querySelector('.exp-body');
+			const more = card.querySelector('.more');
+			if (body.scrollHeight > body.clientHeight + 2) {
+				more.hidden = false;
+				more.addEventListener('click', () => {
+					const open = body.classList.toggle('clamped');
+					more.textContent = open ? 'Read more' : 'Show less';
+				});
+			}
+		});
+	})();
+	</script>
+{% endblock %}

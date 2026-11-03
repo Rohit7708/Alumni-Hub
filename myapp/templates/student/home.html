@@ -1,0 +1,309 @@
+{% extends "student/base.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block styles %}
+	.notice {
+		margin-bottom: 20px;
+		padding: 12px 16px;
+		border-radius: 10px;
+		background: #fef2f2;
+		border: 1px solid #fecaca;
+		color: #b91c1c;
+		font-weight: 500;
+	}
+
+	.welcome {
+		position: relative;
+		overflow: hidden;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 24px;
+		padding: 30px 32px;
+		border-radius: 20px;
+		background: var(--navy);
+		color: #fff;
+	}
+	.welcome::after {
+		content: "";
+		position: absolute;
+		width: 420px; height: 420px;
+		right: -150px; top: -60px;
+		border-radius: 50%;
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		pointer-events: none;
+	}
+	.welcome h1 { font-size: clamp(24px, 2.6vw, 32px); font-weight: 800; letter-spacing: -0.03em; }
+	.welcome p { margin-top: 6px; color: rgba(255, 255, 255, 0.85); font-size: 16px; }
+	.progress {
+		margin-top: 18px;
+		width: min(100%, 340px);
+		height: 6px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.2);
+		overflow: hidden;
+	}
+	.progress span { display: block; height: 100%; background: var(--gold); border-radius: inherit; }
+	.btn-light {
+		position: relative;
+		z-index: 1;
+		background: #fff;
+		color: var(--navy);
+		white-space: nowrap;
+	}
+	.btn-light:hover { background: #eef1f6; }
+
+	.stats {
+		margin-top: 22px;
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 16px;
+	}
+	.stat { padding: 20px 22px; }
+	.stat-label { color: var(--muted); font-size: 14px; font-weight: 500; }
+	.stat-value { margin-top: 4px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
+
+	.grid {
+		margin-top: 22px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 360px;
+		gap: 22px;
+		align-items: start;
+	}
+	.side { display: grid; gap: 22px; }
+
+	.board-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 16px;
+		flex-wrap: wrap;
+		padding: 22px 24px;
+	}
+	.board-head h2, .side h2 { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; }
+	.board-head p { margin-top: 2px; color: var(--muted); font-size: 14px; }
+	.tabs {
+		display: flex;
+		gap: 4px;
+		padding: 4px;
+		border-radius: 10px;
+		background: #eef1f6;
+	}
+	.tabs a {
+		padding: 7px 12px;
+		border-radius: 8px;
+		font-size: 14px;
+		font-weight: 600;
+		color: #4b5563;
+		text-decoration: none;
+	}
+	.tabs a.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(16, 43, 94, 0.15); }
+
+	table { width: 100%; border-collapse: collapse; }
+	th {
+		text-align: left;
+		padding: 12px 24px;
+		font-size: 12px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+		background: #fafbfc;
+		border-top: 1px solid var(--line);
+		border-bottom: 1px solid var(--line);
+	}
+	td { padding: 12px 24px; border-bottom: 1px solid #f0f1f4; font-size: 15px; }
+	tr.me-row td { background: #fffbeb; }
+	.num { text-align: right; font-weight: 700; }
+	.rank {
+		width: 28px; height: 28px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-size: 13px;
+		font-weight: 700;
+		background: #f3f4f6;
+		color: #374151;
+	}
+	.rank.r1 { background: var(--gold); color: var(--navy); }
+	.rank.r2 { background: #cbd2dc; color: #1f2937; }
+	.rank.r3 { background: #d6a77a; color: #3b2208; }
+	.person { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+	.initials {
+		width: 34px; height: 34px;
+		border-radius: 50%;
+		background: var(--tint);
+		color: var(--navy);
+		font-size: 13px;
+		font-weight: 800;
+		display: grid;
+		place-items: center;
+	}
+	.roll { color: var(--muted); }
+	.board-foot { padding: 16px 24px; }
+	.board-empty { padding: 8px 24px 24px; }
+
+	.side-card { padding: 22px; }
+	.side-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+	.event { display: flex; gap: 14px; align-items: center; }
+	.event + .event { margin-top: 14px; }
+	.date {
+		width: 52px;
+		padding: 6px 0;
+		border-radius: 10px;
+		background: var(--tint);
+		color: var(--navy);
+		text-align: center;
+		line-height: 1.1;
+	}
+	.date small { display: block; font-size: 11px; font-weight: 700; }
+	.date strong { font-size: 20px; font-weight: 800; }
+	.event-title { font-weight: 700; }
+	.event-when, .job-sub { color: var(--muted); font-size: 14px; }
+	.job {
+		display: block;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
+		text-decoration: none;
+	}
+	.job + .job { margin-top: 10px; }
+	.job:hover { border-color: #b8c1d3; }
+	.job-title { font-weight: 700; }
+
+	.quiz {
+		padding: 24px;
+		border-radius: 16px;
+		background: #fdf3d4;
+		color: #4a3300;
+	}
+	.quiz h2 { color: #3d2a00; }
+	.quiz p { margin: 6px 0 16px; }
+
+	@media (max-width: 1200px) {
+		.stats { grid-template-columns: repeat(2, 1fr); }
+		.grid { grid-template-columns: 1fr; }
+	}
+	@media (max-width: 640px) {
+		.welcome { flex-direction: column; align-items: flex-start; padding: 24px 20px; }
+		.stat-value { font-size: 24px; }
+		th, td { padding: 10px 12px; }
+		.col-roll { display: none; }
+		.board-head { padding: 18px 16px; }
+	}
+{% endblock %}
+
+{% block content %}
+	{% if message %}<div class="notice" role="alert">{{ message }}</div>{% endif %}
+
+	<section class="welcome">
+		<div>
+			<h1>Welcome back, {{ me.first_name|default:"there" }}</h1>
+			{% if profile_percent < 100 %}
+			<p>Your profile is {{ profile_percent }}% complete.{% if profile_missing %} Add your {{ profile_missing|join:", " }} so {% if is_alumni %}students can reach you for mentoring and referrals{% else %}alumni can find you for referrals{% endif %}.{% endif %}</p>
+			{% else %}
+			<p>Your profile is complete. {% if is_alumni %}Students can reach you for mentoring and referrals.{% else %}Alumni can find you for referrals.{% endif %}</p>
+			{% endif %}
+			<div class="progress" role="progressbar" aria-valuenow="{{ profile_percent }}" aria-valuemin="0" aria-valuemax="100" aria-label="Profile completion">
+				<span style="width: {{ profile_percent }}%"></span>
+			</div>
+		</div>
+		<a class="btn btn-light" href="{% url 'update_profile' %}">{% if profile_percent < 100 %}Complete profile{% else %}Edit profile{% endif %}</a>
+	</section>
+
+	<section class="stats" aria-label="Your stats">
+		<div class="card stat"><div class="stat-label">Your creds</div><div class="stat-value">{{ creds }}</div></div>
+		<div class="card stat"><div class="stat-label">Your rank</div><div class="stat-value">{% if rank %}#{{ rank }}{% else %}—{% endif %}</div></div>
+		<div class="card stat"><div class="stat-label">Quizzes taken</div><div class="stat-value">{{ quizzes_taken }}</div></div>
+		<div class="card stat"><div class="stat-label">Unread messages</div><div class="stat-value">{{ unread_messages }}</div></div>
+	</section>
+
+	<div class="grid">
+		<section class="card" aria-labelledby="board-title">
+			<div class="board-head">
+				<div>
+					<h2 id="board-title">{% if show_all %}All creds{% else %}Top 10 creds{% endif %}</h2>
+					<p>Earn creds by answering quizzes</p>
+				</div>
+				<nav class="tabs" aria-label="Leaderboard period">
+					<a href="?period=week{% if show_all %}&leaderboard=all{% endif %}" class="{% if period == 'week' %}on{% endif %}">This week</a>
+					<a href="?period=month{% if show_all %}&leaderboard=all{% endif %}" class="{% if period == 'month' %}on{% endif %}">Month</a>
+					<a href="?period=all{% if show_all %}&leaderboard=all{% endif %}" class="{% if period == 'all' %}on{% endif %}">All time</a>
+				</nav>
+			</div>
+			{% if leaderboard %}
+			<table>
+				<thead>
+					<tr><th scope="col">Rank</th><th scope="col">Name</th><th scope="col" class="col-roll">Roll number</th><th scope="col" class="num">Creds</th></tr>
+				</thead>
+				<tbody>
+					{% for row in leaderboard %}
+					<tr class="{% if row.is_me %}me-row{% endif %}">
+						<td><span class="rank {% if row.rank <= 3 %}r{{ row.rank }}{% endif %}">{{ row.rank }}</span></td>
+						<td><span class="person"><span class="initials" aria-hidden="true">{{ row.initials }}</span>{{ row.name }}{% if row.is_me %} (you){% endif %}</span></td>
+						<td class="roll col-roll">{{ row.roll }}</td>
+						<td class="num">{{ row.creds }}</td>
+					</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+			{% if leaderboard_total > 10 %}
+			<div class="board-foot">
+				{% if show_all %}
+				<a class="link" href="?period={{ period }}">Show top 10</a>
+				{% else %}
+				<a class="link" href="?period={{ period }}&leaderboard=all">View full leaderboard ({{ leaderboard_total }})</a>
+				{% endif %}
+			</div>
+			{% endif %}
+			{% else %}
+			<p class="empty board-empty">{% if period == 'all' %}No creds earned yet. Take a quiz to be the first on the board.{% else %}No creds earned in this period yet.{% endif %}</p>
+			{% endif %}
+		</section>
+
+		<div class="side">
+			<section class="card side-card" aria-labelledby="events-title">
+				<div class="side-head">
+					<h2 id="events-title">Upcoming events</h2>
+					<a class="link" href="{% url 'notification_history' %}">See all</a>
+				</div>
+				{% for e in events %}
+				<div class="event">
+					<div class="date"><small>{{ e.month }}</small><strong>{{ e.day }}</strong></div>
+					<div>
+						<div class="event-title">{{ e.title }}</div>
+						<div class="event-when">{{ e.when }}</div>
+					</div>
+				</div>
+				{% empty %}
+				<p class="empty">No upcoming events.</p>
+				{% endfor %}
+			</section>
+
+			<section class="card side-card" aria-labelledby="jobs-title">
+				<div class="side-head">
+					<h2 id="jobs-title">Latest jobs</h2>
+					<a class="link" href="{% url 'jobs' %}">See all</a>
+				</div>
+				{% for j in jobs %}
+				<a class="job" href="{% url 'jobs' %}">
+					<div class="job-title">{{ j.role }}</div>
+					<div class="job-sub">{{ j.company }}{% if j.posted_by %} · Posted by {{ j.posted_by }}{% endif %}</div>
+				</a>
+				{% empty %}
+				<p class="empty">No job posts yet.</p>
+				{% endfor %}
+			</section>
+
+			<section class="quiz" aria-labelledby="quiz-title">
+				<h2 id="quiz-title">Quiz of the day{% if quiz_of_the_day %}: {{ quiz_of_the_day.title }}{% endif %}</h2>
+				<p>Answer correctly to earn creds and climb the leaderboard.</p>
+				{% if quiz_of_the_day %}
+				<a class="btn" href="{% url quiz_start quiz_of_the_day.id %}">Start quiz</a>
+				{% else %}
+				<a class="btn" href="{% url quiz_list %}">Browse quizzes</a>
+				{% endif %}
+			</section>
+		</div>
+	</div>
+{% endblock %}

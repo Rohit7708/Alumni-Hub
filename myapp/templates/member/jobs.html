@@ -1,0 +1,52 @@
+{% extends "student/base.html" %}
+
+{% block title %}Jobs{% endblock %}
+
+{% block styles %}
+	.toolbar { display: flex; gap: 10px; flex-wrap: wrap; }
+	.toolbar .input { width: 320px; max-width: 100%; }
+	.jobs { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+	.job { padding: 20px; text-decoration: none; display: flex; flex-direction: column; gap: 10px; }
+	.job:hover { border-color: #b8c1d3; }
+	.job-top { display: flex; gap: 14px; align-items: flex-start; }
+	.logo { width: 46px; height: 46px; border-radius: 12px; background: var(--tint); color: var(--navy); font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+	.job-role { font-weight: 800; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	.job-company { color: var(--muted); font-size: 14px; }
+	.facts { display: flex; gap: 8px; flex-wrap: wrap; }
+	.by { margin-top: auto; color: var(--soft); font-size: 13px; }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Jobs</h1>
+			<p class="page-sub">Openings and referrals shared by alumni</p>
+		</div>
+		<div class="toolbar">
+			<form method="get" role="search"><input class="input" type="search" name="q" value="{{ job_query }}" placeholder="Search role or company" aria-label="Search jobs"></form>
+			{% if is_alumni %}<a class="btn" href="{% url 'job_post' %}">Post a job</a>{% endif %}
+		</div>
+	</div>
+
+	<div class="jobs">
+		{% for j in jobs %}
+		<a class="card job" href="{% url 'job_detail' j.id %}">
+			<div class="job-top">
+				<span class="logo" aria-hidden="true">{{ j.company|slice:":1"|upper|default:"J" }}</span>
+				<div>
+					<div class="job-role">{{ j.role }}{% if j.unseen %} <span class="chip chip-new">New</span>{% endif %}</div>
+					<div class="job-company">{{ j.company }}</div>
+				</div>
+			</div>
+			<div class="facts">
+				{% if j.rounds %}<span class="chip">{{ j.rounds }} round{{ j.rounds|pluralize }}</span>{% endif %}
+				{% if j.interview_date %}<span class="chip">Interview {{ j.interview_date }}</span>{% endif %}
+				{% if j.last_date %}<span class="chip chip-gold">Apply by {{ j.last_date }}</span>{% endif %}
+			</div>
+			{% if j.posted_by %}<div class="by">Referred by {{ j.posted_by }}</div>{% endif %}
+		</a>
+		{% empty %}
+		<p class="empty">{% if job_query %}No jobs match “{{ job_query }}”.{% else %}No job posts yet.{% endif %}</p>
+		{% endfor %}
+	</div>
+{% endblock %}

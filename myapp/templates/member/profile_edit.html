@@ -1,0 +1,80 @@
+{% extends "student/base.html" %}
+
+{% block title %}Edit profile{% endblock %}
+
+{% block styles %}
+	.edit { max-width: 880px; padding: 26px 28px; }
+	.photo-row { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+	.photo-row .initials { width: 76px; height: 76px; font-size: 26px; background: var(--gold); }
+	.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+	.grid2 .field + .field { margin-top: 0; }
+	.section-title { margin: 26px 0 12px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+	.actions { margin-top: 26px; display: flex; gap: 10px; }
+	@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .edit { padding: 20px 16px; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Edit profile</h1>
+			<p class="page-sub">Keep your details current so alumni can find you for referrals</p>
+		</div>
+	</div>
+	{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+	{% if message %}<div class="alert alert-ok" role="status">{{ message }}</div>{% endif %}
+
+	<form class="card edit" method="post" enctype="multipart/form-data">
+		{% csrf_token %}
+		<div class="photo-row">
+			{% if me.photo %}<img class="initials" src="{{ me.photo }}" alt="">{% else %}<span class="initials" aria-hidden="true">{{ me.initials }}</span>{% endif %}
+			<div class="field">
+				<label for="userimage">Profile photo</label>
+				<input id="userimage" name="userimage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+				<p class="hint">JPG, PNG, WebP or GIF, up to 5 MB. Optional.</p>
+			</div>
+		</div>
+
+		<p class="section-title">PERSONAL</p>
+		<div class="grid2">
+			<div class="field"><label for="firstname">First name</label><input class="input" id="firstname" name="firstname" value="{{ details.firstname|default:'' }}" required maxlength="120"></div>
+			<div class="field"><label for="lastname">Last name</label><input class="input" id="lastname" name="lastname" value="{{ details.lastname|default:'' }}" maxlength="120"></div>
+			<div class="field"><label for="phone">Phone</label><input class="input" id="phone" name="phone" type="tel" value="{{ details.phone|default:'' }}" maxlength="20"></div>
+			<div class="field"><label for="pmeail">Personal email</label><input class="input" id="pmeail" name="pmeail" type="email" value="{{ details.pmeail|default:'' }}" maxlength="120"></div>
+		</div>
+
+		<p class="section-title">ACADEMIC</p>
+		<div class="grid2">
+			<div class="field">
+				<label for="roll">Roll number</label>
+				<input class="input" id="roll" value="{{ details.roll|default:'' }}" readonly>
+				<p class="hint">Fixed: it identifies you in Messages.</p>
+			</div>
+			<div class="field">
+				<label for="oemail">Official email</label>
+				<input class="input" id="oemail" value="{{ details.oemail|default:'' }}" readonly>
+				<p class="hint">Fixed: it's your sign-in email.</p>
+			</div>
+			<div class="field">
+				<label for="department">Department</label>
+				<select class="input" id="department" name="department">
+					<option value="">Select</option>
+					{% for d in departments %}<option value="{{ d }}" {% if details.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+				</select>
+			</div>
+			<div class="field"><label for="batch">Batch / graduation year</label><input class="input" id="batch" name="batch" value="{{ details.batch|default:'' }}" maxlength="10"></div>
+		</div>
+
+		{% if is_alumni %}
+		<p class="section-title">WORK</p>
+		<div class="grid2">
+			<div class="field"><label for="workingat">Working at</label><input class="input" id="workingat" name="workingat" value="{{ details.workingat|default:'' }}" maxlength="120" placeholder="Company"></div>
+			<div class="field"><label for="designation">Designation</label><input class="input" id="designation" name="designation" value="{{ details.designation|default:'' }}" maxlength="120" placeholder="e.g. Software Engineer"></div>
+		</div>
+		{% endif %}
+
+		<div class="actions">
+			<button class="btn" type="submit">Save profile</button>
+			<a class="btn btn-outline" href="{% url 'detail_card' %}">Cancel</a>
+		</div>
+	</form>
+{% endblock %}
