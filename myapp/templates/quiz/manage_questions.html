@@ -1,0 +1,44 @@
+{% extends "student/base.html" %}
+
+{% block title %}{{ cat.title }}: questions{% endblock %}
+
+{% block styles %}
+	.back { margin-bottom: 16px; display: inline-block; }
+	.list { display: grid; gap: 14px; max-width: 860px; }
+	.q { padding: 18px 20px; }
+	.q-num { color: var(--muted); font-size: 13px; font-weight: 700; }
+	.q-text { font-weight: 800; font-size: 16px; margin-top: 2px; }
+	.opts { margin-top: 12px; display: grid; gap: 8px; }
+	.opt { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; display: flex; justify-content: space-between; gap: 10px; }
+	.opt.right { border-color: #86efac; background: #f0fdf4; font-weight: 600; }
+	.opt.right span { color: #15803d; font-size: 13px; font-weight: 700; }
+{% endblock %}
+
+{% block content %}
+	<a class="link back" href="{% url 'add_questions' %}">← All quizzes</a>
+	{% if created %}<div class="alert alert-ok" role="status">Quiz created.{% if image_failed %} The cover image couldn't be uploaded (file storage isn't set up yet).{% endif %}</div>{% endif %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">{{ cat.title }}</h1>
+			<p class="page-sub">{{ questions|length }} question{{ questions|length|pluralize }}</p>
+		</div>
+		<a class="btn" href="{% url 'view_result' cat.id %}">View results</a>
+	</div>
+
+	<div class="list">
+		{% for q in questions %}
+		<article class="card q">
+			<div class="q-num">Question {{ forloop.counter }}</div>
+			<div class="q-text">{{ q.question }}</div>
+			<div class="opts">
+				{% if q.opt_1 %}<div class="opt {% if q.opt_1 == q.right_opt %}right{% endif %}">{{ q.opt_1 }}{% if q.opt_1 == q.right_opt %}<span>Correct</span>{% endif %}</div>{% endif %}
+				{% if q.opt_2 %}<div class="opt {% if q.opt_2 == q.right_opt %}right{% endif %}">{{ q.opt_2 }}{% if q.opt_2 == q.right_opt %}<span>Correct</span>{% endif %}</div>{% endif %}
+				{% if q.opt_3 %}<div class="opt {% if q.opt_3 == q.right_opt %}right{% endif %}">{{ q.opt_3 }}{% if q.opt_3 == q.right_opt %}<span>Correct</span>{% endif %}</div>{% endif %}
+				{% if q.opt_4 %}<div class="opt {% if q.opt_4 == q.right_opt %}right{% endif %}">{{ q.opt_4 }}{% if q.opt_4 == q.right_opt %}<span>Correct</span>{% endif %}</div>{% endif %}
+			</div>
+		</article>
+		{% empty %}
+		<p class="empty">This quiz has no questions.</p>
+		{% endfor %}
+	</div>
+{% endblock %}

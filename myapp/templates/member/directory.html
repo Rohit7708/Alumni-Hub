@@ -1,0 +1,101 @@
+{% extends "student/base.html" %}
+
+{% block title %}Directory{% endblock %}
+
+{% block styles %}
+	.filters {
+		display: grid;
+		grid-template-columns: 2fr 1fr 1fr 1.4fr auto;
+		gap: 12px;
+		padding: 18px;
+		align-items: end;
+	}
+	.people {
+		margin-top: 20px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 16px;
+	}
+	.person { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+	.person-top { display: flex; gap: 14px; align-items: center; }
+	.person .initials { width: 52px; height: 52px; font-size: 17px; }
+	.person-name { font-weight: 800; font-size: 16px; }
+	.person-meta { color: var(--muted); font-size: 14px; }
+	.person-work { font-size: 14px; color: var(--ink); }
+	.person-actions { display: flex; gap: 8px; margin-top: auto; }
+	.person-actions .btn { flex: 1; }
+	.count-note { margin-top: 16px; color: var(--soft); font-size: 14px; }
+	@media (max-width: 900px) {
+		.filters { grid-template-columns: 1fr 1fr; }
+		.filters .field-q { grid-column: 1 / -1; }
+	}
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Directory</h1>
+			<p class="page-sub">Find alumni and students from PSG Tech</p>
+		</div>
+	</div>
+
+	<form class="card filters" method="get" role="search" aria-label="Filter directory">
+		<div class="field field-q">
+			<label for="q">Name, roll number or company</label>
+			<input class="input" id="q" name="q" value="{{ filters.q }}" placeholder="e.g. Priya, 21MX101, Zoho">
+		</div>
+		<div class="field">
+			<label for="role">Role</label>
+			<select class="input" id="role" name="role">
+				<option value="">Everyone</option>
+				<option value="alumni" {% if filters.role == 'alumni' %}selected{% endif %}>Alumni</option>
+				<option value="student" {% if filters.role == 'student' %}selected{% endif %}>Students</option>
+			</select>
+		</div>
+		<div class="field">
+			<label for="batch">Batch</label>
+			<select class="input" id="batch" name="batch">
+				<option value="">All</option>
+				{% for b in batches %}<option value="{{ b }}" {% if filters.batch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+			</select>
+		</div>
+		<div class="field">
+			<label for="department">Department</label>
+			<select class="input" id="department" name="department">
+				<option value="">All</option>
+				{% for d in departments %}<option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>{% endfor %}
+			</select>
+		</div>
+		<button class="btn" type="submit">Search</button>
+	</form>
+
+	<p class="count-note">{{ total }} member{{ total|pluralize }}{% if limited %} — showing the first {{ people|length }}, refine the filters to narrow down{% endif %}</p>
+
+	<div class="people">
+		{% for p in people %}
+		<article class="card person">
+			<div class="person-top">
+				{% if p.photo %}<img class="initials" src="{{ p.photo }}" alt="">{% else %}<span class="initials" aria-hidden="true">{{ p.initials }}</span>{% endif %}
+				<div>
+					<div class="person-name">{{ p.name }}{% if p.is_me %} <span class="chip">You</span>{% endif %}</div>
+					<div class="person-meta">{{ p.role }}{% if p.batch %} · Batch {{ p.batch }}{% endif %}{% if p.roll %} · {{ p.roll }}{% endif %}</div>
+				</div>
+			</div>
+			{% if p.department or p.workingat %}
+			<div class="person-work">
+				{% if p.designation or p.workingat %}{{ p.designation }}{% if p.designation and p.workingat %} at {% endif %}{{ p.workingat }}<br>{% endif %}
+				<span class="person-meta">{{ p.department }}</span>
+			</div>
+			{% endif %}
+			<div class="person-actions">
+				{% if p.roll %}
+				<a class="btn btn-outline btn-sm" href="{% url 'member_profile' p.roll %}">View profile</a>
+				{% if p.roll != my_roll and my_roll %}<a class="btn btn-sm" href="{% url 'room' p.roll %}">Message</a>{% endif %}
+				{% endif %}
+			</div>
+		</article>
+		{% empty %}
+		<p class="empty">No members match these filters.</p>
+		{% endfor %}
+	</div>
+{% endblock %}

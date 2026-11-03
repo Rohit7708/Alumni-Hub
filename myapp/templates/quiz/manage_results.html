@@ -1,0 +1,75 @@
+{% extends "student/base.html" %}
+
+{% block title %}{{ cat.title }}: results{% endblock %}
+
+{% block styles %}
+	.back { margin-bottom: 16px; display: inline-block; }
+	.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; max-width: 760px; }
+	.stat { padding: 16px 18px; }
+	.stat-label { color: var(--muted); font-size: 14px; }
+	.stat-value { font-size: 26px; font-weight: 800; }
+	.filter { display: flex; gap: 10px; align-items: end; margin-bottom: 16px; }
+	.filter .field { width: 200px; }
+	table { width: 100%; border-collapse: collapse; }
+	th { text-align: left; padding: 12px 18px; font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--muted); background: #fafbfc; border-bottom: 1px solid var(--line); }
+	td { padding: 12px 18px; border-bottom: 1px solid #f0f1f4; font-size: 15px; }
+	.person { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+	.muted { color: var(--muted); }
+	.chip-ok { background: #dcfce7; color: #15803d; }
+	.chip-wait { background: #fef3c7; color: #7a5400; }
+	.chip-none { background: #f3f4f6; color: #4b5563; }
+	@media (max-width: 720px) { .summary { grid-template-columns: 1fr; } .col-batch { display: none; } th, td { padding: 10px 12px; } }
+{% endblock %}
+
+{% block content %}
+	<a class="link back" href="{% url 'add_questions' %}">← All quizzes</a>
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">{{ cat.title }}: results</h1>
+			<p class="page-sub">Who has taken this quiz{% if batch %} in batch {{ batch }}{% endif %}</p>
+		</div>
+		<a class="btn btn-outline" href="{% url 'view_questions' cat.id %}">View questions</a>
+	</div>
+
+	<section class="summary" aria-label="Summary">
+		<div class="card stat"><div class="stat-label">Completed</div><div class="stat-value">{{ counts.completed }}</div></div>
+		<div class="card stat"><div class="stat-label">In progress</div><div class="stat-value">{{ counts.in_progress }}</div></div>
+		<div class="card stat"><div class="stat-label">Not started</div><div class="stat-value">{{ counts.not_started }}</div></div>
+	</section>
+
+	<form class="filter" method="get">
+		<div class="field">
+			<label for="batch">Batch</label>
+			<select class="input" id="batch" name="batch" onchange="this.form.requestSubmit()">
+				<option value="">All batches</option>
+				{% for b in batches %}<option value="{{ b }}" {% if batch == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+			</select>
+		</div>
+		<noscript><button class="btn" type="submit">Filter</button></noscript>
+	</form>
+
+	<section class="card" style="overflow:hidden">
+		{% if rows %}
+		<table>
+			<thead><tr><th scope="col">Name</th><th scope="col">Roll number</th><th scope="col" class="col-batch">Batch</th><th scope="col">Status</th><th scope="col"></th></tr></thead>
+			<tbody>
+				{% for r in rows %}
+				<tr>
+					<td><span class="person"><span class="initials" aria-hidden="true">{{ r.initials }}</span>{{ r.name }}</span></td>
+					<td class="muted">{{ r.roll }}</td>
+					<td class="muted col-batch">{{ r.batch }}</td>
+					<td>
+						{% if r.status == 'completed' %}<span class="chip chip-ok">Completed{% if r.score is not None %} · {{ r.score }} correct{% endif %}</span>
+						{% elif r.status == 'in_progress' %}<span class="chip chip-wait">In progress</span>
+						{% else %}<span class="chip chip-none">Not started</span>{% endif %}
+					</td>
+					<td>{% if r.status != 'not_started' and r.roll %}<a class="link" href="{% url 'view_answers' cat.id r.roll %}">Answers</a>{% endif %}</td>
+				</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+		{% else %}
+		<p class="empty" style="padding:20px">Nobody{% if batch %} in batch {{ batch }}{% endif %} yet.</p>
+		{% endif %}
+	</section>
+{% endblock %}

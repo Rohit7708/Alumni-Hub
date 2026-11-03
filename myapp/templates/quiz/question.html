@@ -1,0 +1,40 @@
+{% extends "student/base.html" %}
+
+{% block title %}{{ category.title }} quiz{% endblock %}
+
+{% block styles %}
+	.question { max-width: 760px; padding: 28px; }
+	.progress-row { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; font-weight: 600; }
+	.bar { margin-top: 8px; height: 6px; border-radius: 999px; background: #e9edf4; overflow: hidden; }
+	.bar span { display: block; height: 100%; background: var(--gold); }
+	.q-text { margin-top: 22px; font-size: 21px; font-weight: 800; line-height: 1.4; }
+	.options { margin-top: 18px; display: grid; gap: 10px; border: 0; }
+	.option { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; }
+	.option:hover { border-color: #b8c1d3; }
+	.option:has(input:checked) { border-color: var(--navy); background: #f5f7fc; }
+	.option input { width: 18px; height: 18px; accent-color: var(--navy); }
+	.actions { margin-top: 22px; display: flex; gap: 10px; justify-content: flex-end; }
+	.back { margin-bottom: 16px; display: inline-block; }
+{% endblock %}
+
+{% block content %}
+	<a class="link back" href="{% url urls.list %}">← All quizzes</a>
+	<form class="card question" method="post" action="{% url urls.submit category.id question.id %}">
+		{% csrf_token %}
+		<div class="progress-row"><span>{{ category.title }}</span><span>Question {{ position }} of {{ total }}</span></div>
+		<div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="{{ total }}" aria-valuenow="{{ position }}" aria-label="Quiz progress">
+			<span style="width: {% widthratio position total 100 %}%"></span>
+		</div>
+		<h1 class="q-text">{{ question.question }}</h1>
+		<fieldset class="options">
+			<legend class="visually-hidden" style="position:absolute;left:-9999px">Choose an answer</legend>
+			{% for o in options %}
+			<label class="option"><input type="radio" name="answer" value="{{ o }}" required>{{ o }}</label>
+			{% endfor %}
+		</fieldset>
+		<div class="actions">
+			<button class="btn btn-outline" type="submit" name="skip" value="1" formnovalidate>Skip</button>
+			<button class="btn" type="submit">{% if position == total %}Finish{% else %}Next{% endif %}</button>
+		</div>
+	</form>
+{% endblock %}

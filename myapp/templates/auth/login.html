@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Sign In | AlumniHub</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+	:root {
+		--navy: #102b5e;
+		--navy-dark: #0c2350;
+		--gold: #f5b82e;
+		--ink: #111827;
+		--muted: #6b7280;
+		--line: #d6dae1;
+		--chip: rgba(255, 255, 255, 0.10);
+	}
+
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+
+	body {
+		font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+		color: var(--ink);
+		background: #fff;
+		min-height: 100vh;
+	}
+
+	.page {
+		display: grid;
+		grid-template-columns: 1.05fr 1fr;
+		min-height: 100vh;
+	}
+
+	/* ---------- Brand panel ---------- */
+	.brand {
+		position: relative;
+		overflow: hidden;
+		background: var(--navy);
+		color: #fff;
+		padding: 56px 68px;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.brand::before,
+	.brand::after {
+		content: "";
+		position: absolute;
+		border-radius: 50%;
+		border: 1px solid rgba(255, 255, 255, 0.08);
+		pointer-events: none;
+	}
+	.brand::before { width: 640px; height: 640px; top: -200px; left: 160px; }
+	.brand::after  { width: 860px; height: 860px; top: -260px; left: 210px; }
+
+	.logo {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 18px;
+		text-decoration: none;
+		color: #fff;
+	}
+	.logo-mark {
+		width: 64px;
+		height: 64px;
+		border-radius: 14px;
+		background: #fff;
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+	}
+	.logo-name { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+	.logo-sub  { font-size: 13px; font-weight: 500; letter-spacing: 0.2em; opacity: 0.85; margin-top: 2px; }
+
+	.hero {
+		position: relative;
+		margin-top: auto;
+		margin-bottom: auto;
+		padding-top: 180px;
+	}
+	.hero h1 {
+		font-size: clamp(36px, 4.3vw, 58px);
+		font-weight: 800;
+		line-height: 1.12;
+		letter-spacing: -0.035em;
+	}
+	.hero h1 span { color: var(--gold); }
+	.hero p {
+		margin-top: 26px;
+		max-width: 520px;
+		font-size: 19px;
+		line-height: 1.65;
+		color: rgba(255, 255, 255, 0.82);
+	}
+
+	.chips {
+		position: relative;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 14px;
+		margin-top: 48px;
+	}
+	.chips span {
+		background: var(--chip);
+		border-radius: 999px;
+		padding: 11px 18px;
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	/* ---------- Form panel ---------- */
+	.panel {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding: 48px 24px;
+	}
+	.form-wrap { width: 100%; max-width: 440px; }
+
+	.form-wrap h2 {
+		font-size: 38px;
+		font-weight: 800;
+		letter-spacing: -0.035em;
+	}
+	.form-wrap .lead {
+		margin-top: 8px;
+		color: var(--muted);
+		font-size: 17px;
+	}
+
+	.alert {
+		margin-top: 24px;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background: #fef2f2;
+		border: 1px solid #fecaca;
+		color: #b91c1c;
+		font-size: 14px;
+		font-weight: 500;
+	}
+
+	.alert-success {
+		background: #f0fdf4;
+		border-color: #bbf7d0;
+		color: #15803d;
+	}
+
+	form { margin-top: 36px; }
+
+	.field + .field { margin-top: 26px; }
+	.label-row {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		margin-bottom: 10px;
+	}
+	label { font-size: 15px; font-weight: 600; }
+	.link {
+		color: var(--navy);
+		font-weight: 600;
+		font-size: 14px;
+		text-decoration: none;
+	}
+	.link:hover { text-decoration: underline; }
+
+	.input {
+		position: relative;
+	}
+	.input input {
+		width: 100%;
+		height: 54px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		padding: 0 16px;
+		font: inherit;
+		font-size: 16px;
+		color: var(--ink);
+		background: #fff;
+		transition: border-color .15s, box-shadow .15s;
+	}
+	.input input::placeholder { color: #8b919c; }
+	.input input:focus {
+		outline: none;
+		border-color: var(--navy);
+		box-shadow: 0 0 0 3px rgba(16, 43, 94, 0.15);
+	}
+	.input input[type="password"],
+	.input input.has-toggle { padding-right: 76px; }
+
+	.toggle {
+		position: absolute;
+		right: 14px;
+		top: 50%;
+		transform: translateY(-50%);
+		background: none;
+		border: 0;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: #374151;
+		cursor: pointer;
+		padding: 6px;
+	}
+
+	.remember {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 22px;
+		font-size: 15px;
+		color: #374151;
+		cursor: pointer;
+		user-select: none;
+	}
+	.remember input {
+		width: 18px;
+		height: 18px;
+		accent-color: var(--navy);
+	}
+
+	.btn {
+		width: 100%;
+		height: 56px;
+		border-radius: 10px;
+		font: inherit;
+		font-size: 17px;
+		font-weight: 700;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		text-decoration: none;
+		transition: background .15s, border-color .15s;
+	}
+	.btn-primary {
+		margin-top: 28px;
+		border: 0;
+		background: var(--navy);
+		color: #fff;
+	}
+	.btn-primary:hover { background: var(--navy-dark); }
+	.signup {
+		margin-top: 34px;
+		text-align: center;
+		color: #4b5563;
+		font-size: 16px;
+	}
+	.signup a {
+		color: var(--navy);
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.signup a:hover { text-decoration: underline; }
+
+	/* ---------- Responsive ---------- */
+	@media (max-width: 900px) {
+		.page { grid-template-columns: 1fr; }
+		.brand { padding: 28px 24px 32px; }
+		.brand::before, .brand::after { display: none; }
+		.hero { padding-top: 32px; }
+		.hero h1 { font-size: 32px; }
+		.hero p { font-size: 16px; margin-top: 14px; }
+		.chips { display: none; }
+		.panel { padding: 36px 16px 48px; align-items: flex-start; }
+		.form-wrap h2 { font-size: 30px; }
+	}
+</style>
+</head>
+<body>
+<main class="page">
+
+	<section class="brand">
+		<a class="logo" href="{% url 'login' %}">
+			<span class="logo-mark">
+				<svg width="38" height="42" viewBox="0 0 38 42" aria-hidden="true">
+					<path d="M19 1 3 6.5v13.2C3 30.3 9.8 37.9 19 41c9.2-3.1 16-10.7 16-21.3V6.5L19 1Z" fill="#102b5e"/>
+					<text x="19" y="22" text-anchor="middle" font-family="Plus Jakarta Sans, sans-serif" font-size="10.5" font-weight="800" fill="#f5b82e">PSG</text>
+				</svg>
+			</span>
+			<span>
+				<div class="logo-name">AlumniHub</div>
+				<div class="logo-sub">PSG COLLEGE OF TECHNOLOGY</div>
+			</span>
+		</a>
+
+		<div class="hero">
+			<h1>Stay connected to<br>the <span>PSG Tech</span> family.</h1>
+			<p>Find batchmates, discover mentors, explore referrals and keep up with campus events, all in one place.</p>
+		</div>
+
+		<div class="chips">
+			<span>Alumni directory</span>
+			<span>Mentorship</span>
+			<span>Job referrals</span>
+			<span>Events</span>
+		</div>
+	</section>
+
+	<section class="panel">
+		<div class="form-wrap">
+			<h2>Welcome back</h2>
+			<p class="lead">Sign in to your {% if role %}{{ role }}{% else %}AlumniHub{% endif %} account</p>
+
+			{% if message %}
+			<div class="alert" role="alert">{{ message }}</div>
+			{% endif %}
+			{% if success %}
+			<div class="alert alert-success" role="status">{{ success }}</div>
+			{% endif %}
+
+			<form action="/postsignIn/" method="post">
+				{% csrf_token %}
+
+				<div class="field">
+					<div class="label-row">
+						<label for="email">Email address</label>
+					</div>
+					<div class="input">
+						<input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+					</div>
+				</div>
+
+				<div class="field">
+					<div class="label-row">
+						<label for="password">Password</label>
+						<a class="link" href="{% url 'forgot_password' %}">Forgot password?</a>
+					</div>
+					<div class="input">
+						<input type="password" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+						<button type="button" class="toggle" id="togglePassword" aria-label="Show password">SHOW</button>
+					</div>
+				</div>
+
+				<label class="remember">
+					<input type="checkbox" name="remember">
+					Keep me signed in
+				</label>
+
+				<button type="submit" class="btn btn-primary">Sign in</button>
+			</form>
+
+			<p class="signup">New to AlumniHub? <a href="{% url 'signup' %}{% if role %}?role={{ role }}{% endif %}">Create an account</a></p>
+		</div>
+	</section>
+
+</main>
+
+<script>
+	const pw = document.getElementById('password');
+	const toggle = document.getElementById('togglePassword');
+	pw.classList.add('has-toggle');
+	toggle.addEventListener('click', () => {
+		const show = pw.type === 'password';
+		pw.type = show ? 'text' : 'password';
+		toggle.textContent = show ? 'HIDE' : 'SHOW';
+		toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+	});
+</script>
+</body>
+</html>

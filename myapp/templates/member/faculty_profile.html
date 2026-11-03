@@ -1,0 +1,49 @@
+{% extends "student/base.html" %}
+
+{% block title %}My profile{% endblock %}
+
+{% block styles %}
+	.edit { max-width: 820px; padding: 26px 28px; }
+	.photo-row { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+	.photo-row .initials { width: 76px; height: 76px; font-size: 26px; background: var(--gold); }
+	.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+	.grid2 .field + .field { margin-top: 0; }
+	.actions { margin-top: 26px; display: flex; gap: 10px; }
+	@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .edit { padding: 20px 16px; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">My profile</h1>
+			<p class="page-sub">How students and alumni see you on AlumniHub</p>
+		</div>
+	</div>
+	{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+	{% if message %}<div class="alert alert-ok" role="status">{{ message }}</div>{% endif %}
+
+	<form class="card edit" method="post" enctype="multipart/form-data">
+		{% csrf_token %}
+		<div class="photo-row">
+			{% if me.photo %}<img class="initials" src="{{ me.photo }}" alt="">{% else %}<span class="initials" aria-hidden="true">{{ me.initials }}</span>{% endif %}
+			<div class="field">
+				<label for="userimage">Profile photo</label>
+				<input id="userimage" name="userimage" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+				<p class="hint">JPG, PNG, WebP or GIF, up to 5 MB. Optional.</p>
+			</div>
+		</div>
+		<div class="grid2">
+			<div class="field"><label for="username">Name</label><input class="input" id="username" name="username" value="{{ details.firstname|default:'' }}" required maxlength="120"></div>
+			<div class="field">
+				<label for="email">Email</label>
+				<input class="input" id="email" value="{{ details.email|default:'' }}" readonly>
+				<p class="hint">Fixed: it's your sign-in email.</p>
+			</div>
+			<div class="field"><label for="designation">Designation</label><input class="input" id="designation" name="designation" value="{{ details.designation|default:'' }}" maxlength="120" placeholder="e.g. Assistant Professor"></div>
+			<div class="field"><label for="workingat">Institution</label><input class="input" id="workingat" name="workingat" value="{{ details.workingat|default:'' }}" maxlength="120"></div>
+		</div>
+		<div class="actions">
+			<button class="btn" type="submit">Save profile</button>
+		</div>
+	</form>
+{% endblock %}

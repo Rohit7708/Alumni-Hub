@@ -1,0 +1,39 @@
+# Render Blueprint: one free web service (Daphne, HTTP + WebSockets) and one free
+# Key Value (Redis) instance for real-time chat. Create it from the Render dashboard:
+# New -> Blueprint -> pick this repo and the release-1.0 branch. See DEPLOY.md.
+services:
+  - type: web
+    name: alumnihub
+    runtime: python
+    plan: free
+    branch: release-1.0
+    buildCommand: ./build.sh
+    startCommand: daphne -b 0.0.0.0 -p $PORT pracitice.asgi:application
+    healthCheckPath: /login/
+    autoDeploy: false            # deploys run from the GitHub Actions "Deploy" workflow
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14"
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true      # Render creates a long random key
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: alumnihub-redis
+          property: connectionString
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false              # paste the contents of firebase-service-account.json in the dashboard
+      - key: ALUMNIHUB_EMAIL_ADDRESS
+        sync: false              # optional: Gmail address for notification emails
+      - key: ALUMNIHUB_EMAIL_PASSWORD
+        sync: false              # optional: Google App Password
+      - key: ALUMNIHUB_EVENT_EMAILS
+        sync: false              # optional: comma-separated addresses told about new events/jobs
+
+  - type: keyvalue
+    name: alumnihub-redis
+    plan: free
+    maxmemoryPolicy: noeviction  # chat messages in flight must not be dropped
+    ipAllowList: []              # reachable only from your Render services

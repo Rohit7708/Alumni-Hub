@@ -1,0 +1,70 @@
+name: Deploy to Render
+
+# Manual only: Actions tab -> "Deploy to Render" -> Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or tag to deploy (Render must be set to the same branch)"
+        default: release-1.0
+        required: true
+      browser-tests:
+        description: "Also run the browser (Playwright) tests before deploying"
+        type: boolean
+        default: true
+      skip-tests:
+        description: "Emergency only: deploy without running tests"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false      # never cut a deploy short
+
+jobs:
+  tests:
+    if: ${{ !inputs.skip-tests }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      browser-tests: ${{ inputs.browser-tests }}
+
+  deploy:
+    name: Deploy ${{ inputs.ref }} to Render
+    needs: tests
+    # run after green tests, or straight away when tests were deliberately skipped
+    if: ${{ always() && (needs.tests.result == 'success' || (inputs.skip-tests && needs.tests.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    steps:
+      - name: Check the deploy hook is configured
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Add the RENDER_DEPLOY_HOOK_URL secret (Render -> your service -> Settings -> Deploy Hook)."
+            exit 1
+          fi
+
+      - name: Trigger the Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          # The hook URL contains a secret key, so it is never printed
+          curl --fail --silent --show-error -X POST "$HOOK" -o /dev/null
+          echo "Render is building ${{ inputs.ref }}."
+
+      - name: Wait until the new version is live
+        if: ${{ vars.APP_URL != '' }}
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          # Free instances can take a minute to wake; builds take a few minutes
+          for i in $(seq 1 40); do
+            code=$(curl --silent --output /dev/null --write-out "%{http_code}" --max-time 60 "$APP_URL/login/" || true)
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then echo "Live at $APP_URL"; exit 0; fi
+            sleep 15
+          done
+          echo "::warning::$APP_URL didn't answer yet; check the Logs tab in Render."

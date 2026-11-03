@@ -1,0 +1,12 @@
+firebase-service-account.json
+db.sqlite3
+media/
+staticfiles/
+__pycache__/
+*.pyc
+e2e/server.log
+test-results/
+.coverage
+htmlcov/
+venv/
+.DS_Store

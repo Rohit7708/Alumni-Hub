@@ -1,0 +1,102 @@
+{% extends "student/base.html" %}
+
+{% block title %}{% if is_me %}My profile{% else %}{{ person.name }}{% endif %}{% endblock %}
+
+{% block styles %}
+	.profile { max-width: 880px; }
+	.cover {
+		height: 120px;
+		border-radius: 16px 16px 0 0;
+		background: var(--navy);
+		position: relative;
+		overflow: hidden;
+	}
+	.cover::after {
+		content: ""; position: absolute; width: 320px; height: 320px; right: -80px; top: -140px;
+		border-radius: 50%; border: 1px solid rgba(255,255,255,.14);
+	}
+	.profile-body { padding: 0 28px 28px; }
+	.profile-top { display: flex; align-items: flex-end; gap: 20px; margin-top: -48px; flex-wrap: wrap; }
+	.big-avatar {
+		width: 104px; height: 104px; border-radius: 50%;
+		border: 4px solid #fff; background: var(--gold); color: var(--navy);
+		font-size: 34px; font-weight: 800; display: grid; place-items: center; object-fit: cover;
+		position: relative; z-index: 1;
+	}
+	.profile-name { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+	.profile-role { color: var(--muted); }
+	.profile-actions { margin-left: auto; display: flex; gap: 10px; padding-bottom: 6px; }
+	.details {
+		margin-top: 26px;
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 16px 28px;
+	}
+	.detail dt { font-size: 13px; font-weight: 600; color: var(--soft); }
+	.detail dd { margin-top: 2px; font-weight: 600; }
+	.section-title { margin-top: 28px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+	.private-note { margin-top: 6px; font-size: 13px; color: var(--soft); }
+	@media (max-width: 640px) {
+		.details { grid-template-columns: 1fr; }
+		.profile-actions { margin-left: 0; width: 100%; }
+		.profile-body { padding: 0 18px 22px; }
+	}
+{% endblock %}
+
+{% block content %}
+	<div class="card profile">
+		<div class="cover"></div>
+		<div class="profile-body">
+			<div class="profile-top">
+				{% if person.photo %}<img class="big-avatar" src="{{ person.photo }}" alt="">{% else %}<span class="big-avatar" aria-hidden="true">{{ person.initials }}</span>{% endif %}
+				<div>
+					<h1 class="profile-name">{{ person.name }}</h1>
+					<div class="profile-role">{{ person.role }}{% if person.designation or person.workingat %} · {{ person.designation }}{% if person.designation and person.workingat %} at {% endif %}{{ person.workingat }}{% endif %}</div>
+				</div>
+				<div class="profile-actions">
+					{% if is_me %}
+					<a class="btn" href="{% url 'update_profile' %}">Edit profile</a>
+					{% else %}
+					{% if my_roll and person.roll %}<a class="btn" href="{% url 'room' person.roll %}">Message</a>{% endif %}
+					<a class="btn btn-outline" href="{% url 'alumni_list' %}">Back to directory</a>
+					{% endif %}
+				</div>
+			</div>
+
+			<p class="section-title">ACADEMIC</p>
+			<dl class="details">
+				<div class="detail"><dt>Roll number</dt><dd>{{ person.roll|default:"—" }}</dd></div>
+				<div class="detail"><dt>Batch</dt><dd>{{ person.batch|default:"—" }}</dd></div>
+				<div class="detail"><dt>Department</dt><dd>{{ person.department|default:"—" }}</dd></div>
+				<div class="detail"><dt>Role</dt><dd>{{ person.role|default:"—" }}</dd></div>
+			</dl>
+
+			{% if person.role == 'Alumni' %}
+			<p class="section-title">WORK</p>
+			<dl class="details">
+				<div class="detail"><dt>Working at</dt><dd>{{ person.workingat|default:"—" }}</dd></div>
+				<div class="detail"><dt>Designation</dt><dd>{{ person.designation|default:"—" }}</dd></div>
+			</dl>
+			{% endif %}
+
+			{% if contact %}
+			<p class="section-title">CONTACT</p>
+			<dl class="details">
+				<div class="detail"><dt>Official email</dt><dd>{{ contact.oemail|default:"—" }}</dd></div>
+				<div class="detail"><dt>Personal email</dt><dd>{{ contact.pemail|default:"—" }}</dd></div>
+				<div class="detail"><dt>Phone</dt><dd>{{ contact.phone|default:"—" }}</dd></div>
+			</dl>
+			<p class="private-note">Shown to faculty only.</p>
+			{% endif %}
+			{% if is_me %}
+			<p class="section-title">CONTACT</p>
+			<dl class="details">
+				<div class="detail"><dt>Official email (sign-in)</dt><dd>{{ details.oemail|default:"—" }}</dd></div>
+				<div class="detail"><dt>Personal email</dt><dd>{{ details.pmeail|default:"—" }}</dd></div>
+				<div class="detail"><dt>Phone</dt><dd>{{ details.phone|default:"—" }}</dd></div>
+			</dl>
+			<p class="private-note">Only you can see your contact details. Other members reach you through Messages.</p>
+			{% endif %}
+		</div>
+	</div>
+{% endblock %}

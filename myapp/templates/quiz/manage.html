@@ -1,0 +1,114 @@
+{% extends "student/base.html" %}
+
+{% block title %}Quizzes{% endblock %}
+
+{% block styles %}
+	.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 520px); gap: 22px; align-items: start; }
+	.quizzes { display: grid; gap: 14px; }
+	.quiz { display: flex; gap: 16px; align-items: center; padding: 16px 18px; }
+	.cover { width: 56px; height: 56px; border-radius: 12px; background: var(--navy); color: #fff; font-size: 22px; font-weight: 800; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
+	.cover img { width: 100%; height: 100%; object-fit: cover; }
+	.quiz-title { font-weight: 800; font-size: 16px; }
+	.quiz-meta { color: var(--muted); font-size: 14px; }
+	.quiz-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+	.create { padding: 22px; }
+	.create h2 { font-size: 18px; font-weight: 800; margin-bottom: 14px; }
+	.q { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; }
+	.q-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; font-size: 14px; }
+	.remove { background: none; border: 0; color: #b91c1c; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+	.opts { display: grid; gap: 8px; margin-top: 10px; }
+	.opt { display: flex; align-items: center; gap: 10px; }
+	.opt input[type="radio"] { width: 18px; height: 18px; accent-color: #15803d; flex-shrink: 0; }
+	.opt .input { height: 40px; }
+	.add { margin-top: 12px; width: 100%; }
+	@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Quizzes</h1>
+			<p class="page-sub">Create quizzes and follow how students and alumni do. Each correct answer earns one cred.</p>
+		</div>
+	</div>
+	{% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+
+	<div class="layout">
+		<section class="quizzes" aria-label="Quizzes">
+			{% for q in quizzes %}
+			<article class="card quiz">
+				<span class="cover">{% if q.category.image.url %}<img src="{{ q.category.image.url }}" alt="">{% else %}{{ q.category.title|slice:":1"|upper }}{% endif %}</span>
+				<div>
+					<div class="quiz-title">{{ q.category.title }}</div>
+					<div class="quiz-meta">{{ q.questions }} question{{ q.questions|pluralize }} · {{ q.completed }} completed</div>
+				</div>
+				<div class="quiz-actions">
+					<a class="btn btn-outline btn-sm" href="{% url 'view_questions' q.category.id %}">Questions</a>
+					<a class="btn btn-sm" href="{% url 'view_result' q.category.id %}">Results</a>
+				</div>
+			</article>
+			{% empty %}
+			<p class="empty">No quizzes yet. Create the first one.</p>
+			{% endfor %}
+		</section>
+
+		<aside>
+			<form class="card create" method="post" enctype="multipart/form-data" id="create-quiz">
+				{% csrf_token %}
+				<h2>Create a quiz</h2>
+				<div class="field"><label for="title">Title</label><input class="input" id="title" name="title" value="{{ form.title|default:'' }}" required maxlength="100" placeholder="e.g. Java basics"></div>
+				<div class="field">
+					<label for="image">Cover image</label>
+					<input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+					<p class="hint">Optional. JPG, PNG, WebP or GIF, up to 5 MB.</p>
+				</div>
+				<div id="questions"></div>
+				<button class="btn btn-outline add" type="button" id="add-question">+ Add question</button>
+				<p class="hint" style="margin-top:10px">Select the circle next to the correct answer.</p>
+				<div class="field"><button class="btn" type="submit" style="width:100%">Create quiz</button></div>
+			</form>
+		</aside>
+	</div>
+
+	<template id="question-template">
+		<div class="q">
+			<div class="q-head"><span class="q-label">Question</span><button class="remove" type="button">Remove</button></div>
+			<input class="input q-text" maxlength="500" placeholder="Question">
+			<div class="opts">
+				<label class="opt"><input type="radio" value="1" aria-label="Option 1 is correct"><input class="input" maxlength="200" placeholder="Option 1"></label>
+				<label class="opt"><input type="radio" value="2" aria-label="Option 2 is correct"><input class="input" maxlength="200" placeholder="Option 2"></label>
+				<label class="opt"><input type="radio" value="3" aria-label="Option 3 is correct"><input class="input" maxlength="200" placeholder="Option 3 (optional)"></label>
+				<label class="opt"><input type="radio" value="4" aria-label="Option 4 is correct"><input class="input" maxlength="200" placeholder="Option 4 (optional)"></label>
+			</div>
+		</div>
+	</template>
+
+	<script>
+	(() => {
+		const list = document.getElementById('questions');
+		const template = document.getElementById('question-template');
+		// Field names are renumbered on every change, so the server sees question_0, question_1, ...
+		function renumber() {
+			list.querySelectorAll('.q').forEach((q, i) => {
+				q.querySelector('.q-label').textContent = 'Question ' + (i + 1);
+				q.querySelector('.q-text').name = 'question_' + i;
+				q.querySelectorAll('.opt').forEach((opt, n) => {
+					opt.querySelector('input[type=radio]').name = 'correct_' + i;
+					opt.querySelector('.input').name = 'opt' + (n + 1) + '_' + i;
+				});
+				q.querySelector('.remove').hidden = list.children.length === 1;
+			});
+		}
+		function addQuestion() {
+			const node = template.content.firstElementChild.cloneNode(true);
+			node.querySelector('.remove').addEventListener('click', () => { node.remove(); renumber(); });
+			list.append(node);
+			renumber();
+			node.querySelector('.q-text').focus();
+		}
+		document.getElementById('add-question').addEventListener('click', addQuestion);
+		addQuestion();
+		list.querySelector('.q-text').blur();
+	})();
+	</script>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends "student/base.html" %}
+
+{% block title %}Messages{% endblock %}
+
+{% block styles %}
+	.layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 22px; align-items: start; }
+	.convos { overflow: hidden; }
+	.convo { display: flex; gap: 14px; align-items: center; padding: 14px 18px; text-decoration: none; border-top: 1px solid #f0f1f4; }
+	.convo:first-child { border-top: 0; }
+	.convo:hover { background: #fafbfc; }
+	.avatar-wrap { position: relative; flex-shrink: 0; }
+	.dot { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 50%; background: #22c55e; border: 2px solid #fff; }
+	.dot[hidden] { display: none; }
+	.convo-main { flex: 1; min-width: 0; }
+	.convo-name { font-weight: 700; display: flex; justify-content: space-between; gap: 10px; }
+	.convo-time { color: var(--soft); font-size: 12px; font-weight: 500; white-space: nowrap; }
+	.convo-preview { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.convo.unread .convo-preview { color: var(--ink); font-weight: 600; }
+	.unread-badge { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: var(--navy); font-size: 12px; font-weight: 800; display: grid; place-items: center; }
+	.unread-badge[hidden] { display: none; }
+	.find { padding: 20px; }
+	.find h2 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+	.find-form { display: grid; grid-template-columns: 1fr 110px; gap: 10px; }
+	.person { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #f0f1f4; }
+	.person:first-of-type { border-top: 0; }
+	.person-name { font-weight: 700; font-size: 15px; }
+	.person-meta { color: var(--muted); font-size: 13px; }
+	.person .btn { margin-left: auto; }
+	.results { margin-top: 12px; }
+	@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Messages</h1>
+			<p class="page-sub">Your conversations with alumni and students</p>
+		</div>
+	</div>
+
+	<div class="layout">
+		<section class="card convos" id="inbox" aria-label="Conversations">
+			{% for c in conversations %}
+			<a class="convo {% if c.unread %}unread{% endif %}" data-cid="{{ c.id }}" data-uid="{{ c.uid }}" href="{% url 'conversation' c.id %}">
+				<span class="avatar-wrap">
+					{% if c.photo %}<img class="initials" src="{{ c.photo }}" alt="">{% else %}<span class="initials" aria-hidden="true">{{ c.initials }}</span>{% endif %}
+					<span class="dot" {% if not c.online %}hidden{% endif %} title="Online"></span>
+				</span>
+				<div class="convo-main">
+					<div class="convo-name"><span>{{ c.name }}{% if c.role %} <span class="person-meta">· {{ c.role }}</span>{% endif %}</span><time class="convo-time" data-ts="{{ c.at }}"></time></div>
+					<div class="convo-preview"><span class="from-me">{% if c.from_me %}You: {% endif %}</span><span class="preview-text">{{ c.preview }}</span></div>
+				</div>
+				<span class="unread-badge" {% if not c.unread %}hidden{% endif %} aria-label="unread">{{ c.unread }}</span>
+			</a>
+			{% empty %}
+			<p class="empty" id="inbox-empty" style="padding:20px">No conversations yet. Find someone to message on the right, or from the Directory.</p>
+			{% endfor %}
+		</section>
+
+		<aside class="card find">
+			<h2>Start a conversation</h2>
+			<form class="find-form" method="get" role="search">
+				<input class="input" name="q" value="{{ q }}" placeholder="Name or roll number" aria-label="Name or roll number">
+				<input class="input" name="batch" value="{{ batch }}" placeholder="Batch" aria-label="Batch">
+				<button class="btn" type="submit" style="grid-column: 1 / -1">Find people</button>
+			</form>
+			{% if q or batch %}
+			<div class="results">
+				{% for p in people %}
+				<div class="person">
+					<span class="initials" aria-hidden="true">{{ p.initials }}</span>
+					<div>
+						<div class="person-name">{{ p.name }}</div>
+						<div class="person-meta">{{ p.role }} · {{ p.roll }}{% if p.batch %} · {{ p.batch }}{% endif %}</div>
+					</div>
+					{% if sender %}<a class="btn btn-sm" href="{% url 'room' p.roll %}">Message</a>{% endif %}
+				</div>
+				{% empty %}
+				<p class="empty">Nobody found.</p>
+				{% endfor %}
+			</div>
+			{% endif %}
+		</aside>
+	</div>
+
+	<script>
+	(() => {
+		const inbox = document.getElementById('inbox');
+		const me = document.body.dataset.uid;
+		const subs = [];
+		const alive = () => {
+			if (document.body.contains(inbox)) return true;
+			subs.forEach(unsubscribe => unsubscribe());   // left the page
+			return false;
+		};
+
+		subs.push(AlumniChat.on('message', ({ message: m }) => {
+			if (!alive() || !m) return;
+			const row = inbox.querySelector(`.convo[data-cid="${m.conversation}"]`);
+			if (!row) {   // a brand-new conversation: refresh the list
+				htmx.ajax('GET', location.pathname + location.search, { target: 'body', swap: 'innerHTML' });
+				return;
+			}
+			row.querySelector('.preview-text').textContent = m.text;
+			row.querySelector('.from-me').textContent = m.sender === me ? 'You: ' : '';
+			const time = row.querySelector('time');
+			time.dataset.ts = m.created_at;
+			time.textContent = AlumniChat.formatTime(m.created_at);
+			if (m.sender !== me) {
+				const badge = row.querySelector('.unread-badge');
+				badge.textContent = String(Number(badge.textContent || 0) + 1);
+				badge.hidden = false;
+				row.classList.add('unread');
+			}
+			inbox.prepend(row);
+		}));
+
+		subs.push(AlumniChat.on('presence', ({ user, online }) => {
+			if (!alive()) return;
+			inbox.querySelectorAll(`.convo[data-uid="${user}"] .dot`).forEach(dot => { dot.hidden = !online; });
+		}));
+	})();
+	</script>
+{% endblock %}

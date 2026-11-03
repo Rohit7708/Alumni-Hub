@@ -1,0 +1,52 @@
+{% extends "student/base.html" %}
+
+{% block title %}Quiz{% endblock %}
+
+{% block styles %}
+	.creds { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+	.creds strong { font-size: 24px; font-weight: 800; }
+	.quizzes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+	.quiz { overflow: hidden; display: flex; flex-direction: column; }
+	.cover { height: 120px; background: var(--navy); display: grid; place-items: center; color: #fff; font-size: 40px; font-weight: 800; }
+	.cover img { width: 100%; height: 100%; object-fit: cover; }
+	.quiz-body { padding: 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+	.quiz-title { font-size: 18px; font-weight: 800; }
+	.quiz-meta { color: var(--muted); font-size: 14px; }
+	.quiz-actions { margin-top: auto; display: flex; gap: 8px; }
+	.quiz-actions .btn { flex: 1; }
+{% endblock %}
+
+{% block content %}
+	<div class="page-head">
+		<div>
+			<h1 class="page-title">Quiz</h1>
+			<p class="page-sub">Each correct answer earns one cred. Every quiz can be taken once.</p>
+		</div>
+		<div class="card creds"><span class="page-sub" style="margin:0">Your creds</span><strong>{{ creds }}</strong></div>
+	</div>
+
+	<div class="quizzes">
+		{% for q in quizzes %}
+		<article class="card quiz">
+			<div class="cover">{% if q.category.image.url %}<img src="{{ q.category.image.url }}" alt="">{% else %}{{ q.category.title|slice:":1"|upper }}{% endif %}</div>
+			<div class="quiz-body">
+				<div class="quiz-title">{{ q.category.title }}</div>
+				<div class="quiz-meta">{{ q.questions }} question{{ q.questions|pluralize }}</div>
+				<div>
+					{% if q.completed %}<span class="chip chip-gold">Completed{% if q.score is not None %} · {{ q.score }}/{{ q.questions }}{% endif %}</span>
+					{% elif q.in_progress %}<span class="chip">In progress</span>{% endif %}
+				</div>
+				<div class="quiz-actions">
+					{% if q.completed %}
+					<a class="btn btn-outline" href="{% url urls.result q.category.id %}">View result</a>
+					{% elif q.questions %}
+					<a class="btn" href="{% url urls.start q.category.id %}">{% if q.in_progress %}Continue{% else %}Take quiz{% endif %}</a>
+					{% endif %}
+				</div>
+			</div>
+		</article>
+		{% empty %}
+		<p class="empty">No quizzes yet.</p>
+		{% endfor %}
+	</div>
+{% endblock %}

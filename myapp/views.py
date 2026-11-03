@@ -1,18 +1,26 @@
 from django.shortcuts import render,redirect
 from datetime import datetime,timezone,timedelta
-from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 import uuid
-import pyrebase
+import os
 import smtplib
 from email.message import EmailMessage
-from django.http import JsonResponse,HttpResponse
-from .models import *
+from django.http import JsonResponse,HttpResponse,HttpResponseForbidden
+from . import store
+from . import dashboard
+from . import portal
+from . import chat_store
+from . import presence
+from asgiref.sync import async_to_sync
+from channels.layers import get_channel_layer
+from . import notify
+from django.http import Http404
+from django.urls import reverse
+from urllib.parse import urlencode
 import pandas as pd
 from django.conf import settings
 import pytz
 import datetime
-from django.contrib.auth.decorators import login_required
 import gspread
 from google.oauth2.service_account import Credentials
 import pandas as pd
@@ -24,55 +32,151 @@ from gspread_dataframe import set_with_dataframe
 
 
 # Create your views here.
-config = {
+from .firebase import authe, database
+from .auth import public, login_required, start_session, is_own_roll, MEMBERS, ALUMNI, FACULTY, ANY_ROLE
 
+
+
+
+
+DEPARTMENTS=["MCA","Applied Mathematics","Aerospace Engineering","Chemical Engineering","Civil Engineering",
+    "Computer Science and Engineering","Electrical and Electronics Engineering",
+    "Electronics and Communication Engineering","Information Technology","Mechanical Engineering",
+    "Metallurgical and Materials Engineering","Textile Engineering"]
+
+def _member_page(request,session_id,active):
+    """Profile details + the shared layout context (sidebar, top bar) for any signed-in page.
+
+    Students and alumni live under users/, faculty under faculty/ (username, designation, ...);
+    faculty details are mapped onto the same names so the shared layout can show them.
+    """
+    role=request.session.get('role','student')
+    if role==FACULTY:
+        f=database.child("faculty").child(session_id).child("details").get().val() or {}
+        details={'firstname':f.get('username') or "Faculty",'lastname':"",'department':f.get('designation') or "",
+                 'email':f.get('email') or "",'workingat':f.get('workingat') or "",'designation':f.get('designation') or ""}
+    else:
+        details=database.child("users").child(session_id).child("details").get().val() or {}
+    context=dashboard.shell(session_id,details,role)
+    context['active']=active
+    return details,context
+
+
+QUIZ_URLS={
+    'student':{'list':'category','start':'questions','submit':'submit_answer','result':'result'},
+    'alumni':{'list':'category_a','start':'questions_a','submit':'submit_answer_a','result':'result_a'},
 }
 
-firebase=pyrebase.initialize_app(config)
-authe = firebase.auth()
-database=firebase.database()
+def _quiz_list(request,session_id,area):
+    details,context=_member_page(request,session_id,"quiz")
+    creds=int((database.child("points").child(session_id).get().val() or {}).get('point') or 0)
+    context.update({'quizzes':portal.quiz_list(session_id),'creds':creds,'urls':QUIZ_URLS[area]})
+    return render(request,"quiz/list.html",context)
+
+def _quiz_question(request,session_id,id,area):
+    category=store.get_category(id)
+    if category.id in store.completed_quizzes(session_id):
+        return redirect(QUIZ_URLS[area]['result'],category.id)
+    question,position,total=portal.next_unanswered(session_id,category.id)
+    if question is None:
+        return _finish_quiz(session_id,category,area)
+    if not store.attempts(session_id,category.id):
+        store.add_attempt(session_id,category.id)
+    details,context=_member_page(request,session_id,"quiz")
+    context.update({'category':category,'question':question,'position':position,'total':total,
+                    'options':[o for o in (question.opt_1,question.opt_2,question.opt_3,question.opt_4) if o],
+                    'urls':QUIZ_URLS[area]})
+    return render(request,"quiz/question.html",context)
+
+def _quiz_submit(request,category_id,question_id,session_id,area):
+    if request.method!="POST":
+        return HttpResponse("method not allowed",status=405)
+    category=store.get_category(category_id)
+    question=store.get_question(category.id,question_id)
+    options={question.opt_1,question.opt_2,question.opt_3,question.opt_4}-{None,""}
+    answer=request.POST.get('answer')
+    if 'skip' in request.POST or answer not in options:
+        answer='Not Submitted'
+    store.add_answer(session_id,category.id,question.id,answer)
+    return redirect(QUIZ_URLS[area]['start'],category.id)
+
+def _finish_quiz(session_id,category,area):
+    score=portal.quiz_score(session_id,category.id)
+    portal.award_quiz_creds(session_id,category.id,score['right'])
+    return redirect(QUIZ_URLS[area]['result'],category.id)
+
+def _quiz_result(request,category_id,session_id,area):
+    category=store.get_category(category_id)
+    details,context=_member_page(request,session_id,"quiz")
+    context.update({'category':category,'score':portal.quiz_score(session_id,category.id),
+                    'completed':category.id in store.completed_quizzes(session_id),'urls':QUIZ_URLS[area]})
+    return render(request,"quiz/result.html",context)
 
 
+def _member_home(request,session_id):
+    """Home dashboard for students and alumni (alumni get alumni links and wording)."""
+    details,context=_member_page(request,session_id,"home")
+    period=request.GET.get('period')
+    if period not in ("week","month","all"):
+        period="all"
+    context.update(dashboard.home(session_id,details,period=period,show_all=request.GET.get('leaderboard')=="all"))
+    alumni=context.get('is_alumni')
+    context.update({'quiz_start':'questions_a' if alumni else 'questions','quiz_list':'category_a' if alumni else 'category'})
+    return render(request,"student/home.html",context)
 
+@public
 def home(request):
-    
-    return render(request,"home.html")
- 
+    # Signed in: go to your home page; otherwise to the login page
+    homes={'student':'welcome','alumni':'alumni_mainpage','faculty':'faculty_mainpage'}
+    return redirect(homes.get(request.session.get('role'),'login') if request.session.get('uid') else 'login')
+
+@public
 def signIn(request):
-    
-    
-    
-    return render(request,"login.html")
+    role=request.GET.get('role')
+    if role not in SIGNUP_ROLES:
+        role=None
+    return render(request,"auth/login.html",{"role":role})
  
+@public
 def postsignIn(request):
+    # One login for every role: the role is read from the user's saved profile
     email=request.POST.get('email')
     pasw=request.POST.get('password')
+    remember=bool(request.POST.get('remember'))
     try:
         user=authe.sign_in_with_email_and_password(email,pasw)
-        session_id=user['localId']
-        request.session['uid']=str(session_id)
-        
-        res= database.child("users").child(session_id).child("details").get()
-        print(res)
-        value=res.val()
-        rol=value['role']
-        print(rol)
-        if rol=="student":
-            
-            database.child("online_status").child(session_id).child("status").set({'online_status':True})
-            return redirect('/welcome_msg/{}'.format(session_id))
-        else:
-            message="your role is changed as Alumni. Please login with alumni login"
-    
-            return render(request,"login.html",{"message":message})
-                
     except:
         message="Invalid Credentials!!Please ChecK your Data"
-        return render(request,"login.html",{"message":message})
-    
-    return render(request,"Home.html",{"email":email})
+        return render(request,"auth/login.html",{"message":message})
+
+    session_id=user['localId']
+    details=database.child("users").child(session_id).child("details").get().val() or {}
+    rol=details.get('role')
+    roll=details.get('roll')
+    if rol not in ("student","alumni"):
+        faculty=database.child("faculty").child(session_id).child("details").get().val() or {}
+        rol="faculty" if faculty.get('role')=="faculty" else None
+        roll=None
+    if rol is None:
+        message="Your account has no profile yet. Please create an account first."
+        return render(request,"auth/login.html",{"message":message})
+
+    try:
+        start_session(request,user,rol,roll=roll,remember=remember)
+    except Exception:
+        message="We could not verify your sign-in. Please try again."
+        return render(request,"auth/login.html",{"message":message})
+
+    if rol=="student":
+        database.child("online_status").child(session_id).child("status").set({'online_status':True})
+        return redirect('welcome')
+    if rol=="alumni":
+        return redirect('alumni_mainpage')
+    return redirect('faculty_mainpage')
  
+@login_required(roles=MEMBERS)
 def logout(request,session_id):
+    _close_chat_sockets(session_id)
     timestamp = timezone.now()
     last_seen=timestamp.strftime("%Y-%m-%d %H:%M:%S")
     database.child("last_login").child(session_id).child("time").set(str(timestamp))
@@ -81,940 +185,254 @@ def logout(request,session_id):
     return redirect("login")
     
  
+SIGNUP_ROLES = ("student", "alumni", "faculty")
+
+@public
 def signUp(request):
-    return render(request,"signUp.html")
- 
+    role=request.GET.get('role')
+    if role not in SIGNUP_ROLES:
+        role="student"
+    return render(request,"auth/signup.html",{"role":role})
+
+@public
 def postsignUp(request):
+    role=request.POST.get('role')
+    if role not in SIGNUP_ROLES:
+        role="student"
     email = request.POST.get('oemail')
     pass1 = request.POST.get('password1')
-    pass2 = request.POST.get("password2")
-    name = request.POST.get('name')
+    pass2 = request.POST.get("password2", pass1)
     roll=request.POST.get('roll_number')
     firstname=request.POST.get('firstname')
     lastname=request.POST.get('lastname')
     phone=request.POST.get('phone')
     batch=request.POST.get('batch')
-    pemail=request.POST.get('pemail')
     oemail=request.POST.get('oemail')
+    pemail=request.POST.get('pemail') or oemail
     department=request.POST.get('department')
+    designation=request.POST.get('designation')
     if pass1 != pass2:
         password_error_message="Password does not Match"
-        return render(request,"signUp.html",{'password_error_message':password_error_message})
-
+        return render(request,"auth/signup.html",{'message':password_error_message,'form':request.POST,'role':role})
 
     try:
         user=authe.create_user_with_email_and_password(email,pass1)
         uid = user['localId']
-        data={'role':"student",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':"",'designation':""}
+        message="Your account is successfully created. Please sign in."
+        if role=="faculty":
+            username=(firstname+" "+lastname).strip()
+            data={'role':"faculty",'email':email,'username':username,'workingat':"PSG COLLEGE OF TECHNOLOGY",'designation':designation}
+            database.child("faculty").child(uid).child("details").set(data)
+            return render(request,"auth/login.html",{"success":message})
+
+        data={'role':role,'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':"",'designation':""}
         database.child("users").child(uid).child("details").set(data)
         timestamp = timezone.now()
         last_update={'timestamp':str(timestamp),'pemail':pemail}
         database.child("last_update").child(uid).child("details").set(last_update)
-        message="Your account is successfully created"
-        return render(request,"login.html",{"message":message})
-    except:
-        return render(request,"signUp.html")
-    
-
-def welcome(request,session_id):
-    points_list=[]
-    pts=database.child("points").get().val()
-    if pts is not None:
-        for i in pts.keys():
-            data=database.child("users").child(i).get().val()
-            roll=data["details"]["roll"]
-            name=data["details"]["firstname"]
-            role=data["details"]["role"]
-            points=pts[i]["point"]
-            point_data = {"roll": roll, "name": name, "role": role, "points": points}  # create a dictionary with roll, name, role, and points
-            points_list.append(point_data)  # append the dictionary to points_list
-
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
-    print(sorted_points_list)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-    # Handle the case where the object does not exist
-    # For example, you can set img to None or return an error message
-        img = None
-
-    unseen_count=int(0)
-    job_post_unseenCount=int(0)
-    status=database.child("view_status").child(session_id).child("notification").get().val() 
-    if status is not None:
-        for i in status.keys():
-            if status[i]['status']['isopen'] == False:
-                    unseen_count+=int(1)
-    job_post_status=database.child("view_interview_post_status").child(session_id).child("notification").get().val()
-    if job_post_status is not None:
-        for i in job_post_status.keys():
-            if job_post_status[i]['status']['isopen'] == False:
-                job_post_unseenCount+=int(1)
-
-    context={'session_id':session_id,'name':name,'points_list':sorted_points_list,'img':img,'unseen_count':unseen_count,'job_post_count':job_post_unseenCount}
-
-    return render(request,"welcome_msg.html",context)
-
-def update_profile(request,session_id):
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-
-    result=database.child("users").child(session_id).child("details").get().val()
-    if result is None:
-        message="Profile does not exist!"
-        return render(request,"welcome_msg.html",{'message':message,'session_id':session_id})
-
-    else:
-        if request.method=="POST" and request.FILES['userimage']:
-            image=request.FILES['userimage']
-            roll=request.POST.get('rollnumber')
-            firstname=request.POST.get('firstname')
-            lastname=request.POST.get('lastname')
-            phone=request.POST.get('phone')
-            batch=request.POST.get('batch')
-            pemail=request.POST.get('pmeail')
-            oemail=request.POST.get('oemail')
-            department=request.POST.get('department')
-            workingat=request.POST.get('workingat')
-            designation=request.POST.get('designation')
-            data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat,'designation':designation}
-            database.child("users").child(session_id).child("details").update(data)
-            timestamp = timezone.now()
-            last_update={'timestamp':str(timestamp),'pemail':pemail}
-            database.child("last_update").child(session_id).child("details").set(last_update)
-            try:
-                img = UserImage.objects.get(user_id=session_id)
-                img.image=image
-                img.save()
-            except ObjectDoesNotExist:
-                UserImage.objects.create(user_id=session_id,image=image)
-
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-
-    context={'session_id':session_id,'details':result,'img':img,'name':name}
-    return render(request,"update_profile.html",context)
-
-def alumnilist(request,session_id):
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    final_list=[]
-    batch="None"
-    if request.method=="POST":
-        batch=request.POST.get('batch')
-        
-        result=database.child("users").get().val()
-        for i in result.keys():
-            if result[i]['details']['batch'] == batch:
-                final_list.append(result[i]['details'])
-    print(final_list)
-
-    not_list = sorted(final_list,key= lambda x : x["roll"])
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-    context={'session_id':session_id,'final':not_list,'name':name,'img':img,'batch':batch}   
-    return render(request,"alumni_list.html",context)
-
-
-def notification_detail_student(request,session_id,id,title,startdate,enddate,description):
-    attachment=notification_upload.objects.get(not_id=id)
-    update_status=database.child("view_status").child(session_id).child("notification").child(id).child("status").update({'isopen':True})
-    context={'session_id':session_id,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
-    
-    return render(request,"st_notification_detail.html",context)
-
-def notification_history(request,session_id):
-    mail_list=["21mx123@psgtech.ac.in"]
-    Message="None"
-    if request.method=="POST": 
-        title=request.POST.get('title')
-        des=request.POST.get('des')
-        att=request.POST.get('attachment')
-        startdate=request.POST.get('startdate')
-        enddate=request.POST.get('enddate')
-        now = datetime.datetime.now()
-        current_time = now.strftime("%H:%M:%S")
-        today = timezone.now().timestamp()
-        notification_id = uuid.uuid4()
-
-        data={'id':str(notification_id),'title':title,'startdate':startdate,'enddate':enddate,'description':des,'attachment':att,'time':current_time,'date':today,'sender_id':session_id,'notification_pushedby':"student",'session_id':session_id}
-        database.child("event_notification").child(notification_id).child("details").set(data)
-
-        result=database.child("users").get().val()
-        for i in result.keys():
-            not_details={'isopen':False}
-            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
-
-        facult_result=database.child("faculty").get().val()
-        if facult_result is not None:
-            print(result)
-            for i in facult_result.keys():
-                not_detail={'isopen':False}
-                notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
-
-        # result=database.child("users").get().val()
-        # if result is not None:
-        #     for i in result.keys():
-        #         if(result[i]['details']['role'] == "alumni"):
-        #             mail_list.append(result[i]['details'])      
-
-        for i in mail_list:
-            print("working")
-            EMAIL_ADDRESS=' replace Alumni-hub Email'
-            EMAIL_PASSWORD='****'
-            msg=EmailMessage()
-            msg['subject']='Event notification'
-            msg['form']=EMAIL_ADDRESS
-            msg['To']=i
-            msg.set_content('Event notification has been posted. Kindly check your AlumniHub !')
-
-            with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
-                smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
-                smtp.send_message(msg)
-                print("msg sent")
-            Message="Event / News has been successfully Posted"
-            
-    
-    status=database.child("view_status").child(session_id).child("notification").get().val() 
-
-    not_list=[]
-    al_not_count=int(0)
-    event = database.child("event_notification").get().val()
-    if event is not None:
-        for i in event.keys():
-            if(event[i]['details']['notification_pushedby'] == "alumni"):
-                not_list.append(event[i]['details'])
-        
-    else:
-        Message="No events"
-        print(Message)
-
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "alumni":
-                if status[i]['status']['isopen'] == False:
-                    al_not_count+= int(1)
-        
-        print(al_not_count)
-
-    st_not_count=int(0)
-    st_notificataion_list=[]
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "student"):
-                st_notificataion_list.append(events[i]['details'])
-                
-        print(st_notificataion_list)
-        
-    else:
-        message="No Events to Display"
-        print(message)
-
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "student":
-                if status[i]['status']['isopen'] == False:
-                    st_not_count+= int(1)
-        
-        print(st_not_count)
-
-    fl_list=[]
-    fl_not_count=int(0)
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "faculty"):
-                fl_list.append(events[i]['details'])
- 
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "faculty":
-                if status[i]['status']['isopen'] == False:
-                    fl_not_count+= int(1)
-        
-        print(fl_not_count)
-                
-    my_list=[]
-    my_notification = database.child("event_notification").get().val()
-    if my_notification is not None:
-        for i in my_notification.keys():
-            if(my_notification[i]['details']['session_id']==session_id):
-                my_list.append(my_notification[i]['details'])
-
-    else:
-        print("no notification")
-
-    
-
-    st_notificataion_list = sorted(st_notificataion_list,key= lambda x : x["date"], reverse=True)
-
-    not_list = sorted(not_list,key= lambda x : x["date"], reverse=True)
-    
-
-    my_list=sorted(my_list,key=lambda x: x["date"],reverse=True)
-    
-
-    fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-        
-    total_count=st_not_count+fl_not_count+al_not_count
-    print(total_count)
-    context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,
-    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'total_count':total_count,'img':img,'name':name,'messages':Message}
-    return render(request,"notification_history.html",context)
-
-def jobs(request,session_id):
-    job_list=[]
-    result=database.child("interview_posts").get().val()
-    if result is not None:
-        for i in result.keys():
-            job_list.append(result[i])
-
-    else:
-        print("None")
-
-
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-        
-    unseen_count=int(0)
-    notification=database.child("view_interview_post_status").child(session_id).child("notification").get().val()
-    if notification is not None:
-        for i in notification.keys():
-            if notification[i]["status"] == False:
-                unseen_count+=1
-
-    context={'session_id':session_id,'job_list':job_list,'name':name,'img':img,'unseen_count':unseen_count}
-    return render(request,"jobs.html",context)
-
-def job_details(request,session_id,post_id,profile,rounds,description,interview_date):
-    attachment=notification_upload.objects.get(not_id=post_id)
-    update_status=database.child("view_interview_post_status").child(session_id).child("notification").child(post_id).child("status").update({'isopen':True})
-   
-    return render(request,"job_details.html",{'session_id':session_id,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
-
-def profile_card(request,session_id):
-    result= database.child("users").child(session_id).child("details").get()
-    a= result.val()
-    first=a['firstname']
-    last=a['lastname']
-    name=first+last
-
-    res= database.child("users").get().val()
-    id=None
-    for i in res.keys():
-        if res[i]['details']['roll']==a['roll']:
-            id=i
-
-    try:
-        user_img = UserImage.objects.get(user_id=id)
-    except ObjectDoesNotExist:
-        user_img = None
-    
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-        
-   
-    context={'result':a,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
-    return render(request,"detail_card.html",context)
-
-def interview_experience(request,session_id):
-    roll=None
-    batch=None
-    
-    # company_list=sorted(com_list,key=lambda x: x["company"])
-    # print(company_list)
-
-
-    result=database.child("users").get().val()
-    if result is not None:
-        for i in result.keys():
-            if(result[i] == session_id):
-                roll=result[i]["details"]["roll"]
-                batch=result[i]["details"]["batch"]
-
-    if request.method=="POST":
-        name=request.POST.get('name')
-        company=request.POST.get('company_name')
-        company=request.POST.get('company')
-        round=request.POST.get('rounds')
-        exp=request.POST.get('exp')
-        id=uuid.uuid4()
-
-
-    
-        data={
-            'name':name,
-            'company':company,
-            'rounds':round,
-            'exp':exp,
-            'roll':roll,
-        }
-        database.child("Interview_Exp").child(id).child("details").set(data)
-        return redirect('interview_exp',session_id)
-
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-
-    context={'session_id':session_id,'name':name,'img':img}
-    return render(request,'interview_exp.html',context)
-
-def company_submit(request,session_id):
-    int_exp_list=[]
-    co_list=[]
-    com_list=[]
-    res=database.child("Interview_Exp").get().val()
-    if res is not None:
-        for i in res.keys():
-            if res[i]["details"]["company"] not in co_list:
-                co_list.append(res[i]["details"]["company"])
-    else:
-        print("None")
-
-    
-
-    if request.method=="POST":
-        company=request.POST.get('company')
-        print("company")
-        print(company)
-        for i in res.keys():
-            if res[i]["details"]['company'] == company:
-                int_exp_list.append(res[i]["details"])
-    print(int_exp_list)
-    print(co_list)
-    resu= database.child("users").child(session_id).child("details").get()
-    a= resu.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-    
-
-    return render(request,"company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list,'name':name,'img':img})
-
-def alumni_login(request):
-    
-    return render(request,'alumni/alumni_login.html')
-
-def alumni_postsignin(request):
-    email=request.POST.get('email')
-    pasw=request.POST.get('password')
-    try:
-        user=authe.sign_in_with_email_and_password(email,pasw)
-        session_id=user['localId']
-        request.session['uid']=str(session_id)
-        res= database.child("users").child(session_id).child("details").get()
-        print(res)
-        value=res.val()
-        rol=value['role']
-        print(rol)
-        if rol=="alumni":
-            return redirect('/alumni_mainpage/{}'.format(session_id))
+        return render(request,"auth/login.html",{"success":message})
+    except Exception as e:
+        error=str(e)
+        if "EMAIL_EXISTS" in error:
+            message="An account with this email already exists."
+        elif "WEAK_PASSWORD" in error:
+            message="Password is too weak. Use at least 8 characters."
+        elif "INVALID_EMAIL" in error:
+            message="Please enter a valid email address."
         else:
-            message="your role is student. Please login with student login"
-            return render(request,"alumni/login.html",{"mess":message})
-    except:
-        message="Invalid Credentials!!Please ChecK your Data"
-        return render(request,"alumni/alumni_login.html",{"message":message})
-    return render(request,'alumni_mainpage.html')
+            message="Could not create your account. Please try again."
+        return render(request,"auth/signup.html",{'message':message,'form':request.POST,'role':role})
 
+@public
+def forgot_password(request):
+    if request.method=="POST":
+        email=request.POST.get('email')
+        try:
+            authe.send_password_reset_email(email)
+        except:
+            pass
+        # Same response whether or not the account exists, so emails can't be probed
+        return render(request,"auth/forgot_password.html",{"sent":True,"email":email})
+    return render(request,"auth/forgot_password.html")
+
+
+@login_required(roles=MEMBERS)
+def welcome(request,session_id):
+    return _member_home(request,session_id)
+
+@login_required(roles=ANY_ROLE)
+def search(request,session_id):
+    details,context=_member_page(request,session_id,"search")
+    query=request.GET.get('q','')
+    context.update({'query':query,'results':dashboard.search(query)})
+    return render(request,"student/search.html",context)
+
+@login_required(roles=MEMBERS)
+def update_profile(request,session_id):
+    details,context=_member_page(request,session_id,"profile")
+    if not details:
+        return redirect('login')
+    message=None
+    error=None
+    if request.method=="POST":
+        # Roll number, official email and role are fixed: roll identifies you in chat,
+        # the official email is your sign-in email, and the role is set at sign-up
+        # Work details (company, designation) are for alumni only; students' are never changed here
+        fields=['firstname','lastname','phone','batch','pmeail','department']
+        if request.session.get('role')==ALUMNI:
+            fields+=['workingat','designation']
+        data={key:(request.POST.get(key) or "").strip()[:120] for key in fields}
+        if not data['firstname']:
+            error="First name is required."
+        image=request.FILES.get('userimage')
+        if image and not error:
+            error=store.validate_upload(image,store.IMAGE_TYPES,5)
+        if not error:
+            database.child("users").child(session_id).child("details").update(data)
+            database.child("last_update").child(session_id).child("details").set({'timestamp':str(timezone.now()),'pemail':data['pmeail']})
+            message="Profile saved."
+            if image:
+                try:
+                    store.set_user_image(session_id,image)
+                except Exception:
+                    message="Profile saved, but the photo could not be uploaded right now."
+            details,context=_member_page(request,session_id,"profile")
+    context.update({'details':details,'message':message,'error':error,
+                    'departments':DEPARTMENTS})
+    return render(request,"member/profile_edit.html",context)
+
+@login_required(roles=ANY_ROLE)
+def alumnilist(request,session_id):
+    details,context=_member_page(request,session_id,"directory")
+    source=request.POST if request.method=="POST" else request.GET
+    filters={key:(source.get(key) or "").strip() for key in ('q','role','batch','department')}
+    if filters['role'] not in ("","student","alumni"):
+        filters['role']=""
+    context.update(portal.directory(**filters,me=session_id))
+    context.update({'filters':filters,'my_roll':details.get('roll')})
+    return render(request,"member/directory.html",context)
+
+
+
+@login_required(roles=ANY_ROLE)
+def notification_history(request,session_id):
+    details,context=_member_page(request,session_id,"events")
+    message=None
+    error=None
+    if request.method=="POST":
+        event_id,error=portal.post_event(session_id,request.session.get('role','student'),request.POST.get('title'),
+            request.POST.get('des'),request.POST.get('startdate'),request.POST.get('enddate'),request.FILES.get('attachment'))
+        if event_id:
+            notify.send_email('Event notification','A new event has been posted. Kindly check your AlumniHub!',notify.event_recipients())
+            if not error:
+                return redirect(f"{request.path}?tab=mine&posted=1")
+            message,error=error,None  # posted, but the attachment failed
+    tab=request.GET.get('tab','all')
+    if tab not in ('all','faculty','alumni','student','mine'):
+        tab='all'
+    context.update(portal.events(session_id,tab))
+    if request.GET.get('posted'):
+        message="Event posted."
+    context.update({'message':message,'error':error,'form':request.POST if error else {}})
+    return render(request,"member/events.html",context)
+
+@login_required(roles=ANY_ROLE)
+def jobs(request,session_id):
+    details,context=_member_page(request,session_id,"jobs")
+    query=request.GET.get('q','')
+    context.update({'jobs':portal.jobs(session_id,query),'job_query':query})
+    return render(request,"member/jobs.html",context)
+
+
+@login_required(roles=MEMBERS)
+def profile_card(request,session_id):
+    details,context=_member_page(request,session_id,"profile")
+    img=store.get_user_image(session_id)
+    context.update({'person':portal.public_profile(details,img.image if img else None),'details':details,'is_me':True})
+    return render(request,"member/profile.html",context)
+
+@login_required(roles=ANY_ROLE)
+def interview_experience(request,session_id):
+    details,context=_member_page(request,session_id,"interviews")
+    error=None
+    if request.method=="POST" and request.session.get('role')==FACULTY:
+        error="Interview experiences are shared by students and alumni."
+    elif request.method=="POST":
+        error=portal.share_interview_experience(details,request.session.get('role','student'),
+            request.POST.get('company'),request.POST.get('exp'))
+        if not error:
+            return redirect(f"{request.path}?shared=1")
+    company=request.GET.get('company','')
+    context.update(portal.interview_experiences(company))
+    context.update({'company':company,'error':error,'form':request.POST if error else {},
+                    'message':"Thanks for sharing your experience." if request.GET.get('shared') else None})
+    return render(request,"member/interviews.html",context)
+
+@login_required(roles=ANY_ROLE)
+def company_submit(request,session_id):
+    company=(request.POST.get('company') or request.GET.get('company') or "").strip()
+    url=reverse('interview_exp')
+    return redirect(f"{url}?{urlencode({'company':company})}" if company else url)
+
+@public
+def alumni_login(request):
+    return redirect('/login/?role=alumni')
+
+@public
 def alumni_signup(request):
+    return redirect('/signUp/?role=alumni')
 
-    return render(request,'alumni/alumni_signup.html')
-
-def alumni_postsignup(request):
-    email = request.POST.get('oemail')
-    pass1 = request.POST.get('password1')
-    pass2 = request.POST.get('password2')
-    roll=request.POST.get('roll_number')
-    firstname=request.POST.get('firstname')
-    lastname=request.POST.get('lastname')
-    phone=request.POST.get('phone')
-    batch=request.POST.get('batch')
-    pemail=request.POST.get('pemail')
-    oemail=request.POST.get('oemail')
-    department=request.POST.get('department')
-    if pass1 != pass2:
-        password_error_message="Password does not Match"
-        return render(request,"alumni/alumni_signup.html",{'password_error_message':password_error_message})
-    try:
-        user=authe.create_user_with_email_and_password(email,pass1)
-        uid = user['localId']
-        data={'role':"alumni",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':"",'designation':""}
-        database.child("users").child(uid).child("details").set(data)
-        timestamp = timezone.now()
-        last_update={'timestamp':str(timestamp),'pemail':pemail}
-        database.child("last_update").child(uid).child("details").set(last_update)
-        message="Your account is successfully created"
-        return render(request,"alumni/alumni_login.html",{"message":message})
-
-    except:
-        return redirect('alumni_signup')
-
- 
-    return render(request,'alumni_login.html')
-
+@login_required(roles=(ALUMNI,))
 def alumni_logout(request,session_id):
+    _close_chat_sockets(session_id)
     timestamp = timezone.now()
     database.child("last_login").child(session_id).child("time").set(str(timestamp))
     request.session.flush()
-    return redirect("alumni_login")
+    return redirect("login")
 
 
 
+@login_required(roles=(ALUMNI,))
 def alumni_mainpage(request,session_id):
-    points_list=[]
-    pts=database.child("points").get().val()
-    if pts is not None:
-        for i in pts.keys():
-            data=database.child("users").child(i).get().val()
-            roll=data["details"]["roll"]
-            name=data["details"]["firstname"]
-            role=data["details"]["role"]
-            points=pts[i]["point"]
-            point_data = {"roll": roll, "name": name, "role": role, "points": points}  # create a dictionary with roll, name, role, and points
-            points_list.append(point_data)  # append the dictionary to points_list
+    return _member_home(request,session_id)
 
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    print(name)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-
-    unseen_count=int(0)
-    status=database.child("view_status").child(session_id).child("notification").get().val() 
-    if status is not None:
-        for i in status.keys():
-            if status[i]['status']['isopen'] == False:
-                unseen_count+=1
-   
-
-    sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
-    print(sorted_points_list)
-
-    context={'session_id':session_id,'points_list':sorted_points_list,'img':img,'name':name,'unseen_count':unseen_count}
-    return render(request,'alumni/alumni_mainpage.html',context)
-
+@login_required(roles=(ALUMNI,))
 def a_interview_experience(request,session_id):
-    roll=None
-    batch=None
-    
-    # company_list=sorted(com_list,key=lambda x: x["company"])
-    # print(company_list)
+    # Replaced by the shared page in the new design
+    return redirect('interview_exp')
 
-
-    result=database.child("users").get().val()
-    if result is not None:
-        for i in result.keys():
-            if(result[i] == session_id):
-                roll=result[i]["details"]["roll"]
-                batch=result[i]["details"]["batch"]
-
-    if request.method=="POST":
-        name=request.POST.get('name')
-        com=request.POST.get('company')
-        company=request.POST.get('company_name')
-        round=request.POST.get('rounds')
-        mode=request.POST.get('mode')
-        exp=request.POST.get('exp')
-        id=uuid.uuid4()
-
-
-    
-        data={
-            'name':name,
-            'company':company,
-            'round':round,
-            'mode':mode,
-            'exp':exp,
-            'roll':roll,
-            'batch':batch,
-            'com':com
-        }
-        print(data)
-        database.child("Interview_exp").child(id).set(data)
-        return redirect('interview_exp',session_id)
-
-    name_res= database.child("users").child(session_id).child("details").get()
-    a= name_res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    print(name)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-    
-
-    context={'session_id':session_id,'name':name,'img':img}
-    return render(request,"alumni//a_interview_exp.html",context)
-
+@login_required(roles=(ALUMNI,))
 def a_company_submit(request,session_id):
-
-    int_exp_list=[]
-    co_list=[]
-    res=database.child("Interview_Exp").get().val()
-    if res is not None:
-        for i in res.keys():
-            if res[i]["details"]["company"] not in co_list:
-                co_list.append(res[i]["details"]["company"])
-    else:
-        print("None")
-
-    if request.method=="POST":
-        company=request.POST.get('company')
-        print("company")
-        print(company)
-        for i in res.keys():
-            if res[i]["details"]['company'] == company:
-                int_exp_list.append(res[i]["details"])
-    print(int_exp_list)
-
-    name_res= database.child("users").child(session_id).child("details").get()
-    a= name_res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    print(name)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-
-
-    return render(request,"alumni/a_company.html",{'session_id':session_id,'company_list':co_list,'int_exp_list':int_exp_list,'name':name,'img':img})
+    # Replaced by the shared page in the new design
+    return company_submit(request)
 
 
 
 
+@login_required(roles=(ALUMNI,))
 def alumni_notification(request,session_id):
-    mail_list=["21mx123@psgtech.ac.in"]
-    if request.method=="POST":
-        title=request.POST.get('title')
-        des=request.POST.get('des')
-        att=request.POST.get('attachment')
-        startdate=request.POST.get('startdate')
-        enddate=request.POST.get('enddate')
-        print(att)
-        now = datetime.datetime.now()
-        current_time = now.strftime("%H:%M:%S")
-        today = timezone.now().timestamp()
-        notification_id = uuid.uuid4()
+    # Replaced by the shared page in the new design
+    return redirect('notification_history')
 
-        data={'title':title,'startdate':startdate,'enddate':enddate,'description':des,'time':current_time,'date':today,'student_id':session_id,'notification_pushedby':"alumni",'session_id':session_id}
-        database.child("event_notification").child(notification_id).child("details").set(data)
-        result=database.child("users").get().val()
-        for i in result.keys():
-            not_details={'isopen':False}
-            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
-
-        facult_result=database.child("faculty").get().val()
-        print(result)
-        for i in facult_result.keys():
-            not_detail={'isopen':False}
-            notif=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_detail)
-
-
-        # result=database.child("users").get().val()
-        # for i in result.keys():
-        #     if(result[i]['details']['role'] == "alumni"):
-        #         mail_list.append(result[i]['details'])      
-
-        for i in mail_list:
-            EMAIL_ADDRESS=' replace alumni-hub email'
-            EMAIL_PASSWORD='***'
-            msg=EmailMessage()
-            msg['subject']='Event notification'
-            msg['form']=EMAIL_ADDRESS
-            msg['To']=i
-            msg.set_content('Event notification has been posted. Kindly check your AlumniHub !')
-
-            with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
-                smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
-                smtp.send_message(msg)
-                print("msg sent")
-    
-    status=database.child("view_status").child(session_id).child("notification").get().val() 
-
-    not_list=[]
-    al_not_count=int(0)
-    event = database.child("event_notification").get().val()
-    if event is not None:
-        for i in event.keys():
-            if(event[i]['details']['notification_pushedby'] == "alumni"):
-                not_list.append(event[i]['details'])
-        
-    else:
-        Message="No events"
-        print(Message)
-    print("hello")
-    print(not_list)
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "alumni":
-                if status[i]['status']['isopen'] == False:
-                    al_not_count+= int(1)
-        
-        print(al_not_count)
-
-    st_not_count=int(0)
-    st_notificataion_list=[]
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "student"):
-                st_notificataion_list.append(events[i]['details'])
-                
-        print(st_notificataion_list)
-        
-    else:
-        message="No Events to Display"
-        print(message)
-
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "student":
-                if status[i]['status']['isopen'] == False:
-                    st_not_count+= int(1)
-        
-        print(st_not_count)
-
-    fl_list=[]
-    fl_not_count=int(0)
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "faculty"):
-                fl_list.append(events[i]['details'])
- 
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "faculty":
-                if status[i]['status']['isopen'] == False:
-                    fl_not_count+= int(1)
-        
-        print(fl_not_count)
-                
-    my_list=[]
-    my_notification = database.child("event_notification").get().val()
-    if my_notification is not None:
-        for i in my_notification.keys():
-            if(my_notification[i]['details']['session_id']==session_id):
-                my_list.append(my_notification[i]['details'])
-
-    else:
-        print("no notification")
-
-    
-
-    st_notificataion_list = sorted(st_notificataion_list,key= lambda x : x["date"], reverse=True)
-
-    not_list = sorted(not_list,key= lambda x : x["date"], reverse=True)
-    
-
-    my_list=sorted(my_list,key=lambda x: x["date"],reverse=True)
-    
-
-    fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
-
-    name_res= database.child("users").child(session_id).child("details").get()
-    a= name_res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    print(name)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-
-    
-
-
-    context={'session_id':session_id,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,
-    'st_not_count':st_not_count,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'img':img,'name':name}
-    return render(request,"alumni/alumni_notification.html",context)
-
+@login_required(roles=(ALUMNI,))
 def students_list(request,session_id):
-    final_list=[]
-    if request.method=="POST":
-        batch=request.POST.get('batch')
-        print(batch)
-        result=database.child("users").get().val()
-        print(result)
-        for i in result.keys():
-            if(result[i]['details']['batch'] == batch):
-                final_list.append(result[i]['details'])
-        print("the final")
-        print(final_list)
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    print(name)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-    not_list = sorted(final_list,key= lambda x : x["roll"])
+    # Replaced by the shared page in the new design
+    return redirect(reverse('alumni_list')+'?role=student')
 
-    context={'session_id':session_id,'not_list':not_list,'img':img,'name':name}
-    return render(request,'alumni/students_list.html',context)
+@login_required(roles=(ALUMNI,))
+def alumni_detailcard(request,session_id,roll):
+    # Replaced by the shared page in the new design
+    return redirect('member_profile',roll)
 
-def alumni_detailcard(request,session_id,roll,firstname,lastname,batch,oemail,pemail,phone):
-    print(phone)
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    first=a['firstname']
-    last=a['lastname']
-    name=first+last
-    print(name)
-    res= database.child("users").get().val()
-    id=None
-    for i in res.keys():
-        if res[i]['details']['roll']==roll:
-            id=i
-
-    try:
-        user_img = UserImage.objects.get(user_id=id)
-    except ObjectDoesNotExist:
-        user_img = None
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'session_id':session_id,'img':img,'name':name,'user_img':user_img}
-    return render(request,"alumni/alumni_detailcard.html",context)
-
+@login_required(roles=(ALUMNI,))
 def alumni_profile(request,session_id):
-    result= database.child("users").child(session_id).child("details").get().val()
-    print(result)
-    if result is not None:
-        message="your profile is being already created"
-        return render(request,"alumni/alumni_mainpage.html",{'message':message,'session_id':session_id})
+    # Replaced by the shared page in the new design
+    return redirect('detail_card')
 
-    else: 
-        if request.method=="POST":
-            roll=request.POST.get('roll_number')
-            firstname=request.POST.get('firstname')
-            lastname=request.POST.get('lastname')
-            phone=request.POST.get('phone')
-            batch=request.POST.get('batch')
-            pemail=request.POST.get('pemail')
-            oemail=request.POST.get('oemail')
-            department=request.POST.get('department')
-            print(department)
-            print(roll)
-            print(batch)
-            workingat=request.POST.get('workingat')
-
-
-            data={'role':"alumni",'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'workingat':workingat}
-            database.child("users").child(session_id).child("details").set(data)
-    context={'session_id':session_id}
-    return render(request,"alumni/alumni_profileset.html",context)
-
+@login_required(roles=(ALUMNI,))
 def alumni_updateprofile(request,session_id):
-    result=database.child("users").child(session_id).child("details").get().val()
-    if result is None:
-        message="Profile does not exist!"
-        return render(request,"alumni/alumni_mainpage.html",{'message':message,'session_id':session_id})
-
-    else:
-        if request.method=="POST":
-            image=request.FILES['userimage']
-            roll=request.POST.get('rollnumber')
-            firstname=request.POST.get('firstname')
-            lastname=request.POST.get('lastname')
-            phone=request.POST.get('phone')
-            batch=request.POST.get('batch')
-            pemail=request.POST.get('pmeail')
-            oemail=request.POST.get('oemail')
-            department=request.POST.get('department')
-            workingat=request.POST.get('workingat')
-            data={'firstname':firstname,'roll':roll,'lastname':lastname,'phone':phone,'batch':batch,'pmeail':pemail,'oemail':oemail,'department':department,'role':"student",'workingat':workingat}
-            database.child("users").child(session_id).child("details").update(data)
-            timestamp = timezone.now()
-            last_update={'timestamp':str(timestamp),'pemail':pemail}
-            database.child("last_update").child(session_id).child("details").set(last_update)
-            try:
-                img = UserImage.objects.get(user_id=session_id)
-                img.image=image
-                img.save()
-            except ObjectDoesNotExist:
-                UserImage.objects.create(user_id=session_id,image=image)
-
-    res= database.child("users").child(session_id).child("details").get()
-    a= res.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img=None
-
-    context={'session_id':session_id,'details':result,'img':img,'name':name}
-    return render(request,"alumni/alumni_updateprofile.html",context)
+    # Replaced by the shared page in the new design
+    return redirect('update_profile')
 
 def notification_detail(request,description,title,att,startdate,enddate):
     print(description)
@@ -1022,917 +440,344 @@ def notification_detail(request,description,title,att,startdate,enddate):
     context={'description':description,'title':title,'att':att,'startdate':startdate,'enddate':enddate}
     return render(request,"alumni/notification_detail.html",context)
 
+@login_required(roles=(ALUMNI,))
 def al_event_notify(request,session_id):
-    mail_list=["21mx123@psgtech.ac.in"]
-    if request.method=="POST":
-        title=request.POST.get('title')
-        startdate=request.POST.get('startdate')
-        enddate=request.POST.get('enddate')
-        des=request.POST.get('des')
-        att=request.POST.get('attachment')
-        now = datetime.now()
-        current_time = now.strftime("%H:%M:%S")
-        today = datetime.today()
-        date = today.strftime("%B %d, %Y")
-        notification_id = uuid.uuid4()
+    # Replaced by the shared page in the new design
+    return redirect('notification_history')
 
-        data={'title':title,'startdate':startdate,'enddate':enddate,'description':des,'attachment':att,'time':current_time,'date':date,'student_id':session_id,'notification_pushedby':"alumni"}
-        database.child("Student_event_notification").child(notification_id).child("details").set(data)
-
-        # result=database.child("users").get().val()
-        # for i in result.keys():
-        #     if(result[i]['detail']['role'] == "student"):
-        #         mail_list.append(result[i]['details'])      
-
-        for i in mail_list:
-            EMAIL_ADDRESS='replace alumniHub email'
-            EMAIL_PASSWORD='****'
-            msg=EmailMessage()
-            msg['subject']='Event notification'
-            msg['form']=EMAIL_ADDRESS
-            msg['To']=i
-            msg.set_content('Event notification has been posted. Kindly check your AlumniHub !')
-
-            with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
-                smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
-                smtp.send_message(msg)
-                print("msg sent")
-
-    context={'session_id':session_id}
-    return render(request,"alumni/al_event_notify.html",context)
-
+@login_required(roles=(ALUMNI,))
 def alumni_job(request,session_id):
+    # Replaced by the shared page in the new design
+    return redirect('jobs')
 
-    context={'session_id':session_id}
-    return render(request,"alumni/alumni_job",context)
-
+@login_required(roles=MEMBERS)
 def get_rollnumber(request,session_id):
-    sender = None
-    result=database.child("users").get().val()
-    for i in result.keys():
-        if(i == session_id):
-            sender=result[i]["details"]["roll"]
-    user_list=[]
-    if request.method=="POST":
-        batch=request.POST.get('batch')
-        result=database.child("users").get().val()
-        for i in result.keys():
-            if(result[i]['details']['batch'] == batch):
-                user_list.append(result[i]['details'])
-    users_list = sorted(user_list,key= lambda x : x["roll"])
-    
-    chat_hist=[]
-    result=database.child("Messages").get().val()
-    if result is not None:
-        for i in result.keys():
-            print(i)
-            if result[i]['details']['sender'] == sender and result[i]['details']['sender']:
-                chat_hist.append(result[i]['details'])
+    details,context=_member_page(request,session_id,"messages")
+    my_roll=details.get('roll')
+    source=request.POST if request.method=="POST" else request.GET
+    batch=(source.get('batch') or "").strip()
+    q=(source.get('q') or "").strip()
+    people=[]
+    if batch or q:
+        people=[p for p in portal.directory(q=q,batch=batch)['people'] if p['roll'] and p['roll']!=my_roll]
+    users=portal.all_users()
+    conversations=[]
+    for row in chat_store.inbox(session_id):
+        other=row.get('with')
+        if not other:
+            continue
+        conversations.append({**portal.public_profile(users.get(other) or {}),'id':row['id'],'uid':other,
+            'preview':row.get('last_text') or "",'from_me':row.get('last_sender')==session_id,
+            'at':row.get('last_at') or row.get('updated_at') or 0,'unread':int(row.get('unread') or 0),
+            'online':presence.is_online(other)})
+    context.update({'conversations':conversations,'people':people,'batch':batch,'q':q,'sender':my_roll})
+    return render(request,"chat/conversations.html",context)
 
-    hist=sorted(chat_hist,key=lambda x: x["timestamp"],reverse=True)
+@login_required(roles=MEMBERS)
+def room(request,session_id,receiver):
+    # Start (or reopen) the direct conversation with the member who has roll number `receiver`
+    uid,_=portal.find_by_roll(receiver)
+    if uid is None or uid==session_id:
+        return redirect('roll')
+    return redirect('conversation',chat_store.get_or_create_direct(session_id,uid))
 
-    unique_receivers = set()
-
-    # create an empty list to store the unique messages
-    unique_messages = []
-
-    # iterate through each message
-    for message in hist:
-        # if the receiver is not in the unique_receivers set, add it to the set
-        if message['receiver'] not in unique_receivers:
-            unique_receivers.add(message['receiver'])
-            # add the message to the unique_messages list
-            unique_messages.append(message)
-
-        
-    print(unique_messages)
-    resu= database.child("users").child(session_id).child("details").get()
-    a= resu.val()
-    firstname=a['firstname']
-    lastname=a['lastname']
-    name=firstname+lastname
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-
-   
-    context={'session_id':session_id,'users_list':users_list,'sender':sender,'hist':unique_messages,'name':name,'img':img}
-    return render(request,"chat/roll.html",context)
-
-def room(request,session_id,sender,receiver):
-    if database.child('Room').child(receiver).get().val() is not None:
-        return redirect('chat', session_id, sender, receiver)
-    else:
-        database.child('Room').child(receiver).set({'name': receiver})
-        print("new chat room created")                     
-        return redirect('chat', session_id, sender, receiver)
-
-    return HttpResponse("Done")
-
-def chat(request,session_id,sender,receiver):
-    receiver_id=None
-    receiver_name=None
-    status=None
-    user_information=database.child("users").get().val()
-    for i in user_information.keys():
-        if user_information[i]["details"]["roll"]==receiver:
-            receiver_id=i
-            firstname=user_information[i]["details"]["firstname"]
-            lastname=user_information[i]["details"]["lastname"]
-            receiver_name=firstname+lastname
-
-    
-
-    try:
-        img = UserImage.objects.get(user_id=receiver_id)
-    except ObjectDoesNotExist:
-        img = None
-    online=database.child("online_status").child(receiver_id).child("status").get().val()
-    if online['online_status']:
-        status="online"
-    else:
-        status=online['last_seen']
-    context={'session_id':session_id,'sender':sender,'receiver':receiver,'img':img,'receiver_name':receiver_name,'status':status}
-    return render(request,"chat/chat.html",context)
 import datetime
-def send(request):
-    sender=request.POST.get('username')
-    receiver=request.POST.get('room_id')
-    message=request.POST.get('message')
-    timest = datetime.datetime.now()
-    timestamp = timest.strftime("%Y-%m-%d %H:%M:%S")
-    data={'room_id':receiver,'message':message,'timestamp':timestamp,'sender':sender,'receiver':receiver}
-    print(data)
-    database.child("Messages").child(timestamp).child("details").set(data)
-
-    return HttpResponse('Message sent successfully')
-
-
-def getMessages(request,receiver,sender):
-    print(sender)
-    print(receiver)
-    
-    messages=[]
-    result=database.child("Messages").get().val()
-    if result is not None:
-        for i in result.keys():
-            if result[i]['details']['sender']==sender and result[i]['details']['receiver'] == receiver or result[i]['details']['sender']==receiver and result[i]['details']['receiver']==sender:
-                messages.append(result[i]['details'])
-    mes=sorted(messages,key=lambda x: x["timestamp"])
-    return JsonResponse({"message":mes})
 
 
 
+
+
+@login_required(roles=(ALUMNI,))
 def job_post(request,session_id):
-    sender=None
-    rollnumber=None
-    result=database.child("users").get().val()
-    for i in result.keys():
-        if(i == session_id):
-            first=result[i]["details"]["firstname"]
-            last=result[i]["details"]["lastname"]
-            sender=first+last
-            rollnumber=result[i]["details"]["roll"]
-    if request.method == "POST":
-        print("working")
-        company_name=request.POST.get('company_name')
-        profile=request.POST.get('profile')
-        description=request.POST.get('description')
-        rounds=request.POST.get('rounds')
-        interview_date=request.POST.get('interview_date')
-        last_date=request.POST.get('last_date')
-        attachment=request.FILES['att']
-
-        post_id = uuid.uuid4()
-        data={
-            'company_name':company_name,
-            'profile':profile,
-            'description':description,
-            'rounds':rounds,
-            'interview_date':interview_date,
-            'last_date':last_date,
-            'posted_by':session_id,
-            'sender_name':sender,
-            'sender_rollnumber':rollnumber,
-            'post_id':str(post_id)
-            }
-        
-       
-        
-
-        database.child("interview_posts").child(post_id).set(data)
-        status_update=database.child("users").get().val()
-        notification_upload.objects.create(not_id=str(post_id),attachment=attachment)
-        
-        for i in status_update.keys():
-            if status_update[i]["details"]["role"] == "student":
-                not_details={'isopen':False}
-                notification=database.child("view_interview_post_status").child(i).child("notification").child(post_id).child("status").set(not_details)
-
-        faculty_details=database.child("faculty").get().val()
-        if faculty_details is not None:
-            for i in faculty_details.keys():
-                post_details={'isopen':False}
-                notif=database.child("view_interview_post_status").child(i).child("notification").child(post_id).child("status").set(post_details)
-
-
-        mail_list=["21mx123@psgtech.ac.in"]
-        # result=database.child("users").get().val()
-        # for i in result.keys():
-        #     if(result[i]['details']['role'] == "student"):
-        #         mail_list.append(result[i]['details'])      
-
-        for i in mail_list:
-            EMAIL_ADDRESS='replace alumnihub-email'
-            EMAIL_PASSWORD='***'
-            
-            msg=EmailMessage()
-            msg['subject']='Job Notification'
-            msg['form']=EMAIL_ADDRESS
-            msg['To']=i
-            # name=i['firstname']
-            
-            msg.set_content("Hi" +"\U0001F600 \n A new job opportunity has been posted\n Company:" + company_name +"\n\nCheck your AlumniHub for more details!")
-            with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
-                smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
-                smtp.send_message(msg)
-                print("msg sent")
-            message="Successfully Posted"
-            return render(request,"alumni/job_post.html",{'session_id':session_id,'message':message})
-
-
-
-    context={'session_id':session_id}
-    return render(request,"alumni/job_post.html",context)
+    details,context=_member_page(request,session_id,"jobs")
+    error=None
+    if request.method=="POST":
+        post_id,error=portal.post_job(session_id,details,request.POST.get('company_name'),request.POST.get('profile'),
+            request.POST.get('description'),request.POST.get('rounds'),request.POST.get('interview_date'),
+            request.POST.get('last_date'),request.FILES.get('att'))
+        if post_id:
+            notify.send_email('Job notification',f"A new job opportunity has been posted on AlumniHub: {request.POST.get('company_name')}.",notify.event_recipients())
+            if not error:
+                return redirect('job_detail',post_id)
+            return redirect(reverse('job_detail',args=[post_id])+"?attachment_failed=1")
+    context.update({'error':error,'form':request.POST if error else {}})
+    return render(request,"member/job_post.html",context)
 
 
 
 # faculty views
 
+@public
 def faculty_signIn(request):
-    return render(request,"faculty/faculty_login.html")
+    return redirect('/login/?role=faculty')
+@public
 def faculty_signUp(request):
-    return render(request,"faculty/faculty_signup.html")
+    return redirect('/signUp/?role=faculty')
 
 
-def faculty_login(request):
-    email=request.POST.get('email')
-    pasw=request.POST.get('password')
-    try:
-        user=authe.sign_in_with_email_and_password(email,pasw)
-        session_id=user['localId']
-        request.session['uid']=str(session_id)
-        res= database.child("faculty").child(session_id).child("details").get()
-        print(res)
-        value=res.val()
-        rol=value['role']
-        print(rol)
-        if rol=="faculty":
-            return redirect('/faculty_mainpage/{}'.format(session_id))
-        else:
-            message=" This is faculty login. kindly login with your corerect role"
-            return render(request,"faculty/faculty_login.html",{"message":message})
-                
-    except:
-        message="Invalid Credentials!!Please ChecK your Data"
-        return render(request,"faculty/faculty_login.html",{"message":message})
-
-    return render(request,"faculty/faculty_login.html")
-
-def faculty_signup(request):
-    email = request.POST.get('email')
-    pass1 = request.POST.get('password')
-    pass2 = request.POST.get('password2')
-    username=request.POST.get('username')
-    designation=request.POST.get('designation')
-    if pass1 == pass2:
-
-        try:
-            user=authe.create_user_with_email_and_password(email,pass1)
-            uid = user['localId']
-            data={'role':"faculty",'email':email,'username':username,'workingat':"PSG COLLEGE OF TECHNOLOGY",'designation':designation}
-            database.child("faculty").child(uid).child("details").set(data)
-            return redirect('faculty_signIn')
-        except:
-            return render(request,"faculty/faculty_signup.html")
-
-    else:
-        return redirect('faculty_signUp')
-        
-
-    return render(request,"faculty/faculty_signup.html")
-
-
+@login_required(roles=(FACULTY,))
 def f_logout(request,uid):
     timestamp = timezone.now()
     database.child("last_login").child(uid).child("time").set(str(timestamp))
     request.session.flush()
-    return redirect("home")
+    return redirect("login")
 
+@login_required(roles=(FACULTY,))
 def faculty_mainpage(request,uid):
-    points_list=[]
-    pts=database.child("points").get().val()
-    if pts is not None:
-        for i in pts.keys():
-            data=database.child("users").child(i).get().val()
-            roll=data["details"]["roll"]
-            name=data["details"]["firstname"]
-            role=data["details"]["role"]
-            points=pts[i]["point"]
-            point_data = {"roll": roll, "name": name, "role": role, "points": points}  # create a dictionary with roll, name, role, and points
-            points_list.append(point_data)  # append the dictionary to points_lis
-    
+    details,context=_member_page(request,uid,"home")
+    context.update(portal.faculty_overview(uid))
+    return render(request,"member/faculty_home.html",context)
 
-    
-
-    sorted_points_list = sorted(points_list, key=lambda x: x['points'], reverse=True)
-
-    res= database.child("faculty").child(uid).child("details").get()
-    a= res.val()
-    name=a['username']
-
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img=None
-    
-    unseen_count=int(0)
-    job_post_unseenCount=int(0)
-    status=database.child("view_status").child(uid).child("notification").get().val() 
-    if status is not None:
-        for i in status.keys():
-            if status[i]['status']['isopen'] == False:
-                    unseen_count+=1
-            job_post_unseenCount=int(0)
-            job_post_status=database.child("view_interview_post_status").child(uid).child("notification").get().val()
-            if job_post_status is not None:
-                for i in job_post_status.keys():
-                    if job_post_status[i]['status']['isopen'] == False:
-                        job_post_unseenCount+=int(1)
-    context={'uid':uid,'name':name,'img':img,'point':sorted_points_list,'unseen_count':unseen_count,'job_post_count':job_post_unseenCount}
-    return render(request,"faculty/faculty_mainpage.html",context)
-
+@login_required(roles=(FACULTY,))
 def student_details(request,uid):
-    final_list=[]
-    if request.method=="POST":
-        batch=request.POST.get('batch')
-        result=database.child("users").get().val()
-        for i in result.keys():
-            if(result[i]['details']['batch'] == batch):
-                final_list.append(result[i]['details'])
-    print(final_list)
+    # Replaced by the shared page in the new design
+    return redirect(reverse('alumni_list')+'?role=student')
 
-    res= database.child("faculty").child(uid).child("details").get()
+@login_required(roles=(FACULTY,))
+def user_detail_card(request,uid,roll):
+    # Replaced by the shared page in the new design
+    return redirect('member_profile',roll)
     
-    a= res.val()
-    name=a['username']
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img=None
-    context={'uid':uid,'final_list':final_list,'name':name,'img':img}
-    return render(request,"faculty/student_details.html",context)
-
-def user_detail_card(request,uid,roll,firstname,lastname,batch,oemail,pemail,phone):
-    res= database.child("faculty").child(uid).child("details").get()
-    a= res.val()
-    name=a['username']
-    session_id=None
-    ses_id=database.child("users").get().val()
-    for i in ses_id.keys():
-        if ses_id[i]['details']['roll']==roll:
-            session_id=i
-    print(session_id)
-    try:
-        img = UserImage.objects.get(user_id=session_id)
-    except ObjectDoesNotExist:
-        img = None
-    context={'roll':roll,'firstname':firstname,'lastname':lastname,'batch':batch,'oemail':oemail,'pemail':pemail,'phone':phone,'uid':uid,'name':name,'img':img}
-    return render(request,"faculty/u_detail_card.html",context)
-    
+@login_required(roles=(FACULTY,))
 def notifications(request,uid):
-    mail_list=["21mx123@psgtech.ac.in"]
-    if request.method=="POST" and request.FILES['attachment']:
-        title=request.POST.get('title')
-        des=request.POST.get('des')
-        att=request.FILES['attachment']  
-        startdate=request.POST.get('startdate')
-        enddate=request.POST.get('enddate')
-        today = datetime.datetime.now(pytz.timezone('UTC'))
-        timestamp = today.timestamp()
-        current_time = datetime.datetime.fromtimestamp(timestamp, pytz.timezone('UTC')).strftime("%H:%M:%S")
-        notification_id = uuid.uuid4()
+    # Replaced by the shared page in the new design
+    return redirect('notification_history')
 
-        data={'id':str(notification_id),'title':title,'startdate':startdate,'enddate':enddate,'description':des,'time':str(today),'current_time':str(current_time),'date':str(timestamp),'sender_id':uid,'notification_pushedby':"faculty",'session_id':uid,}
-        database.child("event_notification").child(notification_id).child("details").set(data)
+@login_required(roles=(FACULTY,))
+def notification_details(request,uid,id):
+    # Replaced by the shared page in the new design
+    return redirect('event_detail',id)
 
-        result=database.child("users").get().val()
-        print(result)
-        for i in result.keys():
-            not_details={'isopen':False}
-            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
-
-        facult_result=database.child("faculty").get().val()
-        print(result)
-        for i in facult_result.keys():
-            not_details={'isopen':False}
-            notification=database.child("view_status").child(i).child("notification").child(notification_id).child("status").set(not_details)
-
-        notification_upload.objects.create(not_id=notification_id,attachment=att)
-        # result=database.child("users").get().val()
-        # if result is not None:
-        #     for i in result.keys():
-        #         if(result[i]['details']['role'] == "alumni"):
-        #             mail_list.append(result[i]['details'])      
-
-        for i in mail_list:
-            EMAIL_ADDRESS='replace alumni-hub email'
-            EMAIL_PASSWORD='*****'
-            msg=EmailMessage()
-            msg['subject']='Event notification'
-            msg['form']=EMAIL_ADDRESS
-            msg['To']=i
-            msg.set_content('Event notification has been posted. Kindly check your AlumniHub !')
-
-            with smtplib.SMTP_SSL('smtp.gmail.com',465) as smtp:
-                smtp.login(EMAIL_ADDRESS,EMAIL_PASSWORD)
-                smtp.send_message(msg)
-                print("msg sent")
-
-    status=database.child("view_status").child(uid).child("notification").get().val() 
-    
-
-    not_list=[]
-    al_not_count=int(0)
-    event = database.child("event_notification").get().val()
-    if event is not None:
-        for i in event.keys():
-            if(event[i]['details']['notification_pushedby'] == "alumni"):
-                not_list.append(event[i]['details'])
-        
-    else:
-        Message="No events"
-        print(Message)
-
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "alumni":
-                if status[i]['status']['isopen'] == False:
-                    al_not_count+= int(1)
-        
-        print(al_not_count)
-
-    st_not_count=int(0)
-    st_notificataion_list=[]
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "student"):
-                st_notificataion_list.append(events[i]['details'])
-                
-        print(st_notificataion_list)
-        
-    else:
-        message="No Events to Display"
-        print(message)
-
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "student":
-                if status[i]['status']['isopen'] == False:
-                    st_not_count+= int(1)
-        
-        print(st_not_count)
-
-    fl_list=[]
-    fl_not_count=int(0)
-    events = database.child("event_notification").get().val()
-    if events is not None:
-        for i in events.keys():
-            if(events[i]['details']['notification_pushedby'] == "faculty"):
-                fl_list.append(events[i]['details'])
- 
-    if status is not None:
-        for i in status.keys():
-            notification_details = database.child("event_notification").child(i).child("details").get().val()
-            if notification_details["notification_pushedby"] == "faculty":
-                if status[i]['status']['isopen'] == False:
-                    fl_not_count+= int(1)
-        
-        print(fl_not_count)
-                
-    my_list=[]
-    my_notification = database.child("event_notification").get().val()
-    if my_notification is not None:
-        for i in my_notification.keys():
-            if(my_notification[i]['details']['session_id']==uid):
-                my_list.append(my_notification[i]['details'])
-
-    else:
-        print("no notification")
-
-    
-
-    st_notificataion_list = sorted(st_notificataion_list,key= lambda x : x["date"], reverse=True)
-
-    not_list = sorted(not_list,key= lambda x : x["date"], reverse=True)
-    
-
-    my_list=sorted(my_list,key=lambda x: x["date"],reverse=True)
-    
-
-    fl_notification_list=sorted(fl_list,key=lambda x: x["date"],reverse=True)
-    name_res= database.child("faculty").child(uid).child("details").get()
-    a= name_res.val()
-    name=a['username']
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img=None
-
-    context={'uid':uid,'not_list':not_list,'st_notification_list':st_notificataion_list,'my_list':my_list,'fl_notification_list':fl_notification_list,'fl_not_count':fl_not_count,'al_not_count':al_not_count,'st_not_count':st_not_count,'name':name,'img':img}
-
-    return render(request,"faculty/notifications.html",context)
-
-def notification_details(request,uid,id,title,startdate,enddate,description):
-    attachment=notification_upload.objects.get(not_id=id)
-    update_status=database.child("view_status").child(uid).child("notification").child(id).child("status").update({'isopen':True})
-    context={'uid':uid,'title':title,'startdate':startdate,'enddate':enddate,'description':description,'attachment':attachment}
-    return render(request,"faculty/notification_details.html",context)
-
+@login_required(roles=(FACULTY,))
 def f_jobs(request,uid):
-    job_list=[]
-    result=database.child("interview_posts").get().val()
-    if result is not None:
-        for i in result.keys():
-            job_list.append(result[i])
+    # Replaced by the shared page in the new design
+    return redirect('jobs')
 
-    else:
-        print("None")
-    name_res= database.child("faculty").child(uid).child("details").get()
-    a= name_res.val()
-    name=a['username']
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img=None
-    context={'uid':uid,'job_list':job_list,'name':name,'img':img}
-    return render(request,"faculty/f_jobs.html",context)
+@login_required(roles=(FACULTY,))
+def f_job_details(request,uid,post_id):
+    # Replaced by the shared page in the new design
+    return redirect('job_detail',post_id)
 
-def f_job_details(request,uid,post_id,profile,rounds,description,interview_date):
-    attachment=notification_upload.objects.get(not_id=post_id)
-
-    
-    return render(request,"faculty/f_job_details.html",{'uid':uid,'profile':profile,'rounds':rounds,'description':description,'interview_date':interview_date,'attachment':attachment})
-
+@login_required(roles=(FACULTY,))
 def f_company(request,uid):
-    int_exp_list=[]
-    com_list=[]
-    res=database.child("Interview_Exp").get().val()
-    if res is not None:
-        for i in res.keys():
-            if res[i]["details"]["company"] not in com_list:
-                com_list.append(res[i]["details"]["company"])
-    else:
-        print("None")
+    # Replaced by the shared page in the new design
+    return redirect('interview_exp')
 
-    if request.method=="POST":
-        company=request.POST.get('company')
-        print("company")
-        print(company)
-        for i in res.keys():
-            if res[i]["details"]['company'] == company:
-                int_exp_list.append(res[i]["details"])
-    print(int_exp_list)
-    name_res= database.child("faculty").child(uid).child("details").get()
-    a= name_res.val()
-    name=a['username']
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img=None
-    co_list=sorted(com_list )
-    context={'uid':uid,'company_list':co_list,'int_exp_list':int_exp_list,'img':img,'name':name}
-    return render(request,'faculty/f_company.html',context)
-
+@login_required(roles=(FACULTY,))
 def f_update_profile(request,uid):
-    result=database.child("faculty").child(uid).child("details").get().val()
-    try:
-        img = UserImage.objects.get(user_id=uid)
-    except ObjectDoesNotExist:
-        img = None
-    if request.method=="POST" and request.FILES['userimage']:
-        image=request.FILES['userimage']
-        username=request.POST.get('username')
-        workingat=request.POST.get('workingat')
-        email=request.POST.get('email')
-        designation=request.POST.get('designation')
-
-        data={'username':username,'workingat':workingat,'email':email,'designation':designation}
-        database.child("faculty").child(uid).child("details").update(data)
-
-        try:
-            imag = UserImage.objects.get(user_id=uid)
-            imag.image=image
-            imag.save()
-        except ObjectDoesNotExist:
-            UserImage.objects.create(user_id=uid,image=image)
-    name_res= database.child("faculty").child(uid).child("details").get()
-    a= name_res.val()
-    name=a['username']
-    print(result)
-    context={'uid':uid,'details':result,'img':img,'name':name}
-    return render(request,'faculty/update_profile.html',context)
-
-
-from django.shortcuts import render, redirect
-from .models import Category, QuizQuestion
-
-def add_questions(request,uid):
-    category=Category.objects.all()
-    if request.method == 'POST' and request.FILES['image']:
-        category_id = request.POST.get('category')
-        image=request.FILES['image']
-        category = Category.objects.create(title=category_id,detail=category_id,image=image)
-        
-        for i in range(3):
-            question_text = request.POST.get(f'question{i}')
-            opt_1 = request.POST.get(f'opt1{i}')
-            opt_2 = request.POST.get(f'opt2{i}')
-            opt_3 = request.POST.get(f'opt3{i}')
-            opt_4 = request.POST.get(f'opt4{i}')
-            right_opt = request.POST.get(f'right_opt{i}')
-            question = QuizQuestion(category=category, question=question_text, opt_1=opt_1, opt_2=opt_2, opt_3=opt_3, opt_4=opt_4, right_opt=right_opt)
-            question.save()
-
-        context = {'categories':category,'uid':uid}
-        return render(request, 'faculty/add_questions.html', context)
-
-    context = {'categories':category,'uid':uid}
-    return render(request, 'faculty/add_questions.html', context)
-
-def view_questions(request,cat_id,uid):
-    cat=Category.objects.get(id=cat_id)
-    questions=QuizQuestion.objects.filter(category=cat_id)
-    context={'cat_id':cat_id,'uid':uid,'questions':questions,'cat':cat}
-    return render(request,'faculty/view_questions.html',context)
-
-def view_result(request,cat_id,uid):
-    category=Category.objects.get(id=cat_id)
-    attempt_users=[]
-    completed_users=[]
-    incomplete_users=[]
+    details,context=_member_page(request,uid,"profile")
+    message=None
+    error=None
     if request.method=="POST":
-        batch=request.POST.get('batch')
-        
-        result=UserCategoryAttempts.objects.filter(category=category)
-        print(result)
-
-        for i in result:
-            attempt_users.append(i.user)
-
-        users=database.child("users").get().val()
-        for j in users.keys():
-            if users[j]["details"]["batch"]==batch:
-                if j in attempt_users:
-                    completed_users.append(users[j]["details"])
-                else:
-                    incomplete_users.append(users[j]["details"])
-    print(attempt_users)
-    print(completed_users)
-    print(incomplete_users)
-    completed = sorted(completed_users,key= lambda x : x["roll"])
-    incomplete = sorted(incomplete_users,key= lambda x : x["roll"])
-    context={'category_id':cat_id,'uid':uid,'complete':completed,'incomplete':incomplete}
-    return render(request,'faculty/view_result.html',context)
+        # The email is the sign-in email, so it isn't editable here
+        data={key:(request.POST.get(key) or "").strip()[:120] for key in ('username','designation','workingat')}
+        if not data['username']:
+            error="Name is required."
+        image=request.FILES.get('userimage')
+        if image and not error:
+            error=store.validate_upload(image,store.IMAGE_TYPES,5)
+        if not error:
+            database.child("faculty").child(uid).child("details").update(data)
+            message="Profile saved."
+            if image:
+                try:
+                    store.set_user_image(uid,image)
+                except Exception:
+                    message="Profile saved, but the photo could not be uploaded right now."
+            details,context=_member_page(request,uid,"profile")
+    context.update({'details':details,'message':message,'error':error})
+    return render(request,"member/faculty_profile.html",context)
 
 
+@login_required(roles=(FACULTY,))
+def add_questions(request,uid):
+    details,context=_member_page(request,uid,"quiz")
+    error=None
+    message=None
+    if request.method=="POST":
+        title=(request.POST.get('title') or "").strip()[:100]
+        questions,error=portal.parse_quiz_questions(request.POST)
+        if not title:
+            error="Give the quiz a title."
+        image=request.FILES.get('image')
+        if image and not error:
+            error=store.validate_upload(image,store.IMAGE_TYPES,5)
+        if not error:
+            try:
+                category=store.create_category(title,title,image)
+            except Exception:
+                category=store.create_category(title,title,None)  # Storage unavailable: create it without the image
+                message="image"
+            for q in questions:
+                store.create_question(category.id,**q)
+            url=reverse('view_questions',args=[category.id])+"?created=1"
+            return redirect(url+("&image_failed=1" if message else ""))
+    context.update({'quizzes':portal.quiz_admin_list(),'error':error,'form':request.POST if error else {}})
+    return render(request,"quiz/manage.html",context)
+
+@login_required(roles=(FACULTY,))
+def view_questions(request,cat_id,uid):
+    details,context=_member_page(request,uid,"quiz")
+    cat=store.get_category(cat_id)
+    context.update({'cat':cat,'questions':store.questions(cat.id),'created':bool(request.GET.get('created')),
+                    'image_failed':bool(request.GET.get('image_failed'))})
+    return render(request,"quiz/manage_questions.html",context)
+
+@login_required(roles=(FACULTY,))
+def view_result(request,cat_id,uid):
+    details,context=_member_page(request,uid,"quiz")
+    cat=store.get_category(cat_id)
+    batch=(request.GET.get('batch') or request.POST.get('batch') or "").strip()
+    context.update({'cat':cat,'batch':batch,**portal.quiz_results(cat.id,batch)})
+    return render(request,"quiz/manage_results.html",context)
+
+
+def _quiz_score(result):
+    skipped=sum(1 for row in result if row.right_answer=="Not Submitted")
+    attempted=len(result)-skipped
+    rightans=sum(1 for row in result if row.question.right_opt==row.right_answer)
+    return skipped,attempted,rightans
+
+@login_required(roles=(FACULTY,))
 def view_answers(request,category_id,roll):
-    
-    user=database.child("users").get().val()
-    for i in user.keys():
-        if user[i]["details"]["roll"]==roll:
-            uid=i
-
-            category=Category.objects.get(id=category_id)
-            result=UserSubmittedAnswer.objects.filter(user=uid,category=category)
-            skipped=UserSubmittedAnswer.objects.filter(user=uid,category=category,right_answer="Not Submitted").count()
-            attempted=UserSubmittedAnswer.objects.filter(user=uid,category=category).exclude(right_answer="Not Submitted").count()
-            rightans=0
-            percentage=0
-            if result is not None:
-                for i in result:
-                    if i.question.right_opt == i.right_answer:
-                        rightans+=1
-            percentage=(rightans*100)/attempted
-
-    return render(request,'faculty/view_answers.html',{'result':result,'uid':uid,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
+    uid=request.session['uid']
+    details,context=_member_page(request,uid,"quiz")
+    cat=store.get_category(category_id)
+    person_uid,person=portal.find_by_roll(roll)
+    if person_uid is None:
+        raise Http404("Member not found")
+    context.update({'cat':cat,'person':portal.public_profile(person),'score':portal.quiz_score(person_uid,cat.id)})
+    return render(request,"quiz/manage_answers.html",context)
 
 
 
 # quizz 
-def category(request,session_id):
-    print("function called")
-    category=Category.objects.all()
-    creds=None
-    print(category.values())
-    cred=database.child("points").child(session_id).get('point').val()
-    if cred is not None:
-        creds=cred['point']
-
-    else:
-        creds=int(0)
-
-    context={'session_id':session_id,'category':category,'creds':creds}
-    return render(request,"Quizz/category.html",context)
-
 from datetime import timedelta
+@login_required(roles=MEMBERS)
+def category(request,session_id):
+    return _quiz_list(request,session_id,"student")
+
+@login_required(roles=MEMBERS)
 def category_questions(request,session_id,id):
-    category=Category.objects.get(id=id)
-    question=QuizQuestion.objects.filter(category=category).order_by('id').first()
-    lastAttemp=None
-    futureTime=None
-    hoursLimit=24
-    countAttempt=UserCategoryAttempts.objects.filter(user=session_id,category=category).count()  
-    if countAttempt == 0:
-        UserCategoryAttempts.objects.create(user=session_id,category=category)
-    else:
-        lastAttemp=UserCategoryAttempts.objects.filter(user=session_id,category=category).order_by('-id').first()
-        futureTime = lastAttemp.attemt_time +  timedelta(hours=hoursLimit)
+    return _quiz_question(request,session_id,id,"student")
 
-        if lastAttemp and lastAttemp.attemt_time < futureTime:
-            return HttpResponse('you can submit')    
-        else:
-            UserCategoryAttempts.objects.create(user=session_id,category=category)
-        
-
-    
-    context={'session_id':session_id,'question':question,'category':category,'lastAttemp':futureTime}
-    return render(request,"Quizz/questions.html",context)
-
+@login_required(roles=MEMBERS)
 def submit_answer(request,category_id,question_id,session_id):
-    if request.method == "POST":
-        category=Category.objects.get(id=category_id)
-        question=QuizQuestion.objects.filter(category=category,id__gt=question_id).exclude(id=question_id).order_by('id').first()
-        if 'skip' in request.POST:
-            if question:
-                quest=QuizQuestion.objects.get(id=question_id)
-                user=session_id
-                answer='Not Submitted'
-                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
-                return render(request,'Quizz/questions.html',{'question':question,'category':category,'session_id':session_id})
-        else:
-            quest=QuizQuestion.objects.get(id=question_id)
-            user=session_id
-            answer=request.POST['answer']
-            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
+    return _quiz_submit(request,category_id,question_id,session_id,"student")
 
-        if question:
-            return render(request,'Quizz/questions.html',{'question':question,'category':category,'session_id':session_id})
-        else:
-            result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
-            skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
-            attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
-            rightans=0
-            percentage=0
-            for i in result:
-                if i.question.right_opt == i.right_answer:
-                    rightans+=1
-            percentage=(rightans*100)/attempted
-
-            res=database.child("points").child(session_id).get().val()
-            if res is not None:
-                score= int(res["point"]) + int(rightans)
-                data={'point':score}
-                database.child("points").child(session_id).set(data)
-
-            else:
-                data={'point':rightans}
-                database.child("points").child(session_id).set(data)
-                    
-            return render(request,'Quizz/result.html',{'result':result,'session_id':session_id,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
-
-    else:
-        return HttpResponse("method not allowed")
-
+@login_required(roles=MEMBERS)
 def result(request,category_id,session_id):
-    category=Category.objects.get(id=category_id)
-    result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
-    skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
-    attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
-    rightans=0
-    percentage=0
-    if result is not None:
-        for i in result:
-            if i.question.right_opt == i.right_answer:
-                rightans+=1
-    percentage=(rightans*100)/attempted
-
-    return render(request,'Quizz/result.html',{'result':result,'session_id':session_id,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
+    return _quiz_result(request,category_id,session_id,"student")
 
 #alumni_quizz
 
+@login_required(roles=(ALUMNI,))
 def category_a(request,session_id):
-    print("function called")
-    category=Category.objects.all()
-    creds=None
-    print(category.values())
-    cred=database.child("points").child(session_id).get('point').val()
-    if cred is not None:
-        creds=cred['point']
+    return _quiz_list(request,session_id,"alumni")
 
-    else:
-        creds=int(0)
-    
-    context={'session_id':session_id,'category':category,'creds':creds}
-    return render(request,"Quizz_A/category_a.html",context)
-
-from datetime import timedelta
+@login_required(roles=(ALUMNI,))
 def category_questions_a(request,session_id,id):
-    category=Category.objects.get(id=id)
-    question=QuizQuestion.objects.filter(category=category).order_by('id').first()
-    lastAttemp=None
-    futureTime=None
-    hoursLimit=24
-    countAttempt=UserCategoryAttempts.objects.filter(user=session_id,category=category).count()  
-    if countAttempt == 0:
-        UserCategoryAttempts.objects.create(user=session_id,category=category)
-    else:
-        lastAttemp=UserCategoryAttempts.objects.filter(user=session_id,category=category).order_by('-id').first()
-        futureTime = lastAttemp.attemt_time +  timedelta(hours=hoursLimit)
+    return _quiz_question(request,session_id,id,"alumni")
 
-        if lastAttemp and lastAttemp.attemt_time < futureTime:
-            return HttpResponse('you can submit')    
-        else:
-            UserCategoryAttempts.objects.create(user=session_id,category=category)
-        
-
-    
-    context={'session_id':session_id,'question':question,'category':category,'lastAttemp':futureTime}
-    return render(request,"Quizz_A/questions_a.html",context)
-
+@login_required(roles=(ALUMNI,))
 def submit_answer_a(request,category_id,question_id,session_id):
-    if request.method == "POST":
-        category=Category.objects.get(id=category_id)
-        question=QuizQuestion.objects.filter(category=category,id__gt=question_id).exclude(id=question_id).order_by('id').first()
-        if 'skip' in request.POST:
-            if question:
-                quest=QuizQuestion.objects.get(id=question_id)
-                user=session_id
-                answer='Not Submitted'
-                UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
-                return render(request,'Quizz_A/questions_a.html',{'question':question,'category':category,'session_id':session_id})
-        else:
-            quest=QuizQuestion.objects.get(id=question_id)
-            user=session_id
-            answer=request.POST['answer']
-            UserSubmittedAnswer.objects.create(user=user,question=quest,right_answer=answer,category=category)
+    return _quiz_submit(request,category_id,question_id,session_id,"alumni")
 
-        if question:
-            return render(request,'Quizz_A/questions_a.html',{'question':question,'category':category,'session_id':session_id})
-        else:
-            result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
-            skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
-            attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
-            rightans=0
-            percentage=0
-            for i in result:
-                if i.question.right_opt == i.right_answer:
-                    rightans+=1
-            percentage=(rightans*100)/attempted
-
-            res=database.child("points").child(session_id).get().val()
-            if res is not None:
-                score= int(res["point"]) + int(rightans)
-                data={'point':score}
-                database.child("points").child(session_id).set(data)
-
-            else:
-                data={'point':rightans}
-                database.child("points").child(session_id).set(data)
-                    
-            return render(request,'Quizz_A/result_a.html',{'result':result,'session_id':session_id,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
-
-    else:
-        return HttpResponse("method not allowed")
-
+@login_required(roles=(ALUMNI,))
 def result_a(request,category_id,session_id):
-    category=Category.objects.get(id=category_id)
-    result=UserSubmittedAnswer.objects.filter(user=session_id,category=category)
-    skipped=UserSubmittedAnswer.objects.filter(user=session_id,category=category,right_answer="Not Submitted").count()
-    attempted=UserSubmittedAnswer.objects.filter(user=session_id,category=category).exclude(right_answer="Not Submitted").count()
-    rightans=0
-    percentage=0
-    if result is not None:
-        for i in result:
-            if i.question.right_opt == i.right_answer:
-                rightans+=1
-    percentage=(rightans*100)/attempted
+    return _quiz_result(request,category_id,session_id,"alumni")
+
+@login_required(roles=ANY_ROLE)
+def member_profile(request,session_id,roll):
+    uid,person=portal.find_by_roll(roll)
+    if uid is None:
+        raise Http404("Member not found")
+    if uid==session_id:
+        return redirect('detail_card')
+    details,context=_member_page(request,session_id,"directory")
+    img=store.get_user_image(uid)
+    contact=None
+    if request.session.get('role')==FACULTY:
+        contact={'oemail':person.get('oemail'),'pemail':person.get('pmeail'),'phone':person.get('phone')}
+    context.update({'person':portal.public_profile(person,img.image if img else None),'is_me':False,'my_roll':details.get('roll'),
+                    'contact':contact})
+    return render(request,"member/profile.html",context)
+
+@login_required(roles=ANY_ROLE)
+def event_detail(request,session_id,event_id):
+    item=portal.event(session_id,event_id)
+    if item is None:
+        raise Http404("Event not found")
+    details,context=_member_page(request,session_id,"events")
+    context['event']=item
+    return render(request,"member/event_detail.html",context)
+
+@login_required(roles=ANY_ROLE)
+def job_detail(request,session_id,post_id):
+    if post_id==session_id:
+        return redirect('jobs')  # an old /jobs/<your id>/ bookmark: that was the jobs list
+    item=portal.job(session_id,post_id)
+    if item is None:
+        raise Http404("Job not found")
+    details,context=_member_page(request,session_id,"jobs")
+    context.update({'job':item,'my_roll':details.get('roll')})
+    return render(request,"member/job_detail.html",context)
+
+@login_required(roles=MEMBERS)
+def conversation(request,session_id,cid):
+    conversation_members=chat_store.members(cid)
+    if session_id not in conversation_members:
+        raise Http404("Conversation not found")
+    other=next(iter(conversation_members-{session_id}),None)
+    r=dashboard.parallel(
+        person=lambda: database.child("users").child(other).child("details").get().val() or {},
+        photo=lambda: store.get_user_image(other),
+        last_seen=lambda: presence.last_seen(other),
+        history=lambda: chat_store.recent_messages(cid),
+        partner_read=lambda: chat_store.last_read_at(cid,other),
+        mark=lambda: chat_store.mark_read(cid,session_id),
+        page=lambda: _member_page(request,session_id,"messages"),
+    )
+    partner=portal.public_profile(r["person"],r["photo"].image if r["photo"] else None)
+    partner.update({'uid':other,'online':presence.is_online(other),'last_seen':r["last_seen"]})
+    messages,has_more=r["history"]
+    details,context=r["page"]
+    context.update({'conversation_id':cid,'partner':partner,'messages':messages,'has_more':has_more,
+        'partner_last_read':r["partner_read"],'max_length':chat_store.MAX_MESSAGE_LENGTH,
+        'my_roll':details.get('roll')})
+    return render(request,"chat/chat.html",context)
+
+@login_required(roles=MEMBERS,api=True)
+def conversation_history(request,session_id,cid):
+    """Older messages for "Load earlier": ?before=<message id>"""
+    if not chat_store.is_member(cid,session_id):
+        return JsonResponse({"error":"not found"},status=404)
+    messages,has_more=chat_store.recent_messages(cid,before=request.GET.get('before'))
+    return JsonResponse({"messages":messages,"has_more":has_more})
+
+def _close_chat_sockets(uid):
+    """Logging out ends the user's open chat connections immediately."""
+    try:
+        async_to_sync(get_channel_layer().group_send)(f"user_{uid}",{"type":"chat.logout"})
+    except Exception:
+        pass
 
 
-    return render(request,'Quizz_A/result_a.html',{'result':result,'session_id':session_id,'total_skipped':skipped,'total_attempted':attempted,'rightans':rightans})
+def legacy_redirect(target, mapping=None):
+    """View for an old URL that carried a user id: send the browser to the new URL.
 
-
+    The id in the old URL is ignored; the new page always shows the signed-in user's
+    own data (and requires signing in). `mapping` renames/keeps URL parameters.
+    """
+    def view(request, **kwargs):
+        if mapping is None:
+            params = {k: v for k, v in kwargs.items() if k not in ("session_id", "uid", "sender")}
+        else:
+            params = {new: kwargs[old] for new, old in mapping.items()}
+        url = reverse(target, kwargs=params)
+        if request.META.get('QUERY_STRING'):
+            url += "?" + request.META['QUERY_STRING']
+        return redirect(url, permanent=False)
+    view.auth_roles = ("public",)  # only redirects; the target page does the access checks
+    view.__name__ = f"legacy_{target}"
+    return view

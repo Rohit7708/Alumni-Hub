@@ -5,7 +5,9 @@ import sys
 
 
 def main():
-    os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'pracitice.settings')
+    # Tests always run against the in-memory fakes, never the real Firebase project
+    default = 'pracitice.settings_test' if len(sys.argv) > 1 and sys.argv[1] == 'test' else 'pracitice.settings'
+    os.environ.setdefault('DJANGO_SETTINGS_MODULE', default)
     try:
         from django.core.management import execute_from_command_line
     except ImportError as exc:
