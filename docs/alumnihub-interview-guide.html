@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlumniHub: project guide for interviews</title>
+<meta name="claude:search" content="A technical guide to AlumniHub, a Django and Firebase web portal for students, alumni and faculty with real-time chat. It explains the architecture, every library used, the Firebase and Redis data layout, end-to-end request and chat flows as sequence diagrams, security, testing and deployment, and ends with likely interview questions and answers. Reads like an engineering design doc or system design write-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1a3a);--ink:light-dark(#111827,#e8edf7);--muted:light-dark(#4b5563,#aab6cf);
+--navy:#102b5e;--tint:light-dark(#e8edf7,#13264d);--line:light-dark(#dfe4ee,#26396a);--gold:#f5b82e;
+--card:light-dark(#f6f8fc,#10224a);--code:light-dark(#f1f4fa,#0a1733)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.hero{background:var(--navy);color:#fff;padding:44px 0 48px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center}
+@media(max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 16px;font-weight:800;letter-spacing:-.02em}
+.hero p{color:#d6def0;font-size:17px;max-width:62ch;margin:0 0 14px}
+.hero .pitch{background:rgba(255,255,255,.08);border-left:4px solid var(--gold);padding:14px 16px;border-radius:0 8px 8px 0;color:#fff}
+.arch{background:#fff;border-radius:14px;padding:14px;color:#111827}
+.arch svg{width:100%;height:auto;display:block}
+nav.toc{background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+nav.toc .scroll{display:flex;gap:4px;padding:8px 0;white-space:nowrap}
+nav.toc a{text-decoration:none;padding:10px 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--muted)}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--ink)}
+section{padding:52px 0;border-bottom:1px solid var(--line)}
+section.alt{background:var(--tint)}
+h2{font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 10px;letter-spacing:-.015em}
+h3{font-size:20px;margin:28px 0 8px}
+.lead{color:var(--muted);max-width:70ch;margin:0 0 24px;font-size:17px}
+p,li{max-width:75ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:8px}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.fig b{display:block;font-size:34px;line-height:1.1;color:light-dark(var(--navy),#fff)}
+.fig span{color:var(--muted);font-size:14px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px}
+section.alt .card{background:var(--bg)}
+.card h3{margin-top:0}
+.card ul{padding-left:18px;margin:0}
+.card li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:700}
+td:first-child{font-weight:700;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--tint);margin-right:4px}
+.tag.key{background:var(--gold);color:#1b1300}
+.diagram{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0 8px;overflow-x:auto;color:#111}
+.diagram .mermaid{min-width:560px;text-align:center}
+.diagram .mermaid:not([data-processed]){white-space:pre;text-align:left;font:13px/1.4 ui-monospace,Menlo,monospace;color:#6b7280}
+.cap{font-size:14px;color:var(--muted);margin:0 0 20px}
+.steps{counter-reset:s;list-style:none;padding:0;margin:12px 0}
+.steps li{counter-increment:s;position:relative;padding:6px 0 6px 40px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:6px;width:28px;height:28px;border-radius:50%;background:var(--navy);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center}
+:root[data-theme=dark] .steps li::before{background:var(--gold);color:#1b1300}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .steps li::before{background:var(--gold);color:#1b1300}}
+pre{background:var(--code);padding:14px;border-radius:10px;font:13.5px/1.5 ui-monospace,Menlo,monospace;border:1px solid var(--line)}
+pre code{background:none;padding:0}
+.codehead{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.codehead span{font-size:14px;font-weight:700}
+button.copy{font:600 14px "Plus Jakarta Sans",sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.copy:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+details{border:1px solid var(--line);border-radius:10px;background:var(--bg);margin:10px 0}
+summary{cursor:pointer;padding:14px 16px;font-weight:700;min-height:44px}
+details>div{padding:0 16px 14px}
+.note{border-left:4px solid var(--gold);background:var(--card);padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0}
+footer{padding:28px 0;color:var(--muted);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="hero">
+ <div class="wrap hero-grid">
+  <div>
+   <h1>AlumniHub: one portal for students, alumni and faculty</h1>
+   <p>A Django web app on an ASGI server, with Firebase as the only database, Redis-backed real-time chat over WebSockets, role-based access for three user types, and a tested CI/CD pipeline to Render.</p>
+   <p class="pitch"><strong>30-second pitch.</strong> Students at a college lose touch with alumni who could refer them for jobs. I built AlumniHub so students, alumni and faculty share one place: a searchable directory, events, job posts from alumni, interview experiences, faculty-run quizzes that award points on a leaderboard, and one-to-one real-time chat. It runs on Django 4.2 behind Daphne, stores everything in Firebase Realtime Database and Storage, and uses Django Channels with Redis for chat, presence and rate limiting.</p>
+  </div>
+  <figure class="arch" aria-label="System architecture" style="margin:0">
+   <svg viewBox="0 0 640 430" role="img" aria-labelledby="archT">
+    <title id="archT">Browser talks to Daphne on Render over HTTPS and WebSocket; Daphne runs Django views and the Channels chat consumer, which use Firebase and Redis</title>
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#102b5e"/></marker></defs>
+    <style>.b{fill:#e8edf7;stroke:#102b5e;stroke-width:1.5}.n{fill:#102b5e}.t{font:700 14px 'Plus Jakarta Sans',sans-serif;fill:#102b5e}.s{font:500 11.5px 'Plus Jakarta Sans',sans-serif;fill:#374151}.w{font:700 14px 'Plus Jakarta Sans',sans-serif;fill:#fff}.ws{font:500 11.5px 'Plus Jakarta Sans',sans-serif;fill:#d6def0}.l{stroke:#102b5e;stroke-width:1.6;fill:none;marker-end:url(#ar)}.g{fill:#f5b82e}.gt{font:700 11px 'Plus Jakarta Sans',sans-serif;fill:#1b1300}</style>
+    <rect class="b" x="10" y="12" width="620" height="64" rx="10"/>
+    <text class="t" x="26" y="38">Browser</text>
+    <text class="s" x="26" y="58">Django templates · htmx (hx-boost) · chat-client.js (one WebSocket per tab)</text>
+    <path class="l" d="M160 76 V112"/><text class="s" x="168" y="98">HTTPS pages, forms</text>
+    <path class="l" d="M470 76 V112"/><text class="s" x="478" y="98">wss:// /ws/chat/</text>
+    <rect class="n" x="10" y="114" width="620" height="150" rx="10"/>
+    <text class="w" x="26" y="138">Render web service · Daphne (ASGI) · Python 3.14</text>
+    <rect x="26" y="150" width="280" height="100" rx="8" fill="#1c3b78"/>
+    <text class="w" x="40" y="172">HTTP: Django 4.2</text>
+    <text class="ws" x="40" y="192">WhiteNoise → static files</text>
+    <text class="ws" x="40" y="209">Sessions in Firebase (custom engine)</text>
+    <text class="ws" x="40" y="226">@login_required(roles) on each view</text>
+    <text class="ws" x="40" y="243">views → portal / dashboard / store</text>
+    <rect x="334" y="150" width="280" height="100" rx="8" fill="#1c3b78"/>
+    <text class="w" x="348" y="172">WebSocket: Channels</text>
+    <text class="ws" x="348" y="192">OriginValidator → session auth</text>
+    <text class="ws" x="348" y="209">ChatConsumer (async JSON)</text>
+    <text class="ws" x="348" y="226">message · typing · read · ping</text>
+    <text class="ws" x="348" y="243">group per user: user_&lt;uid&gt;</text>
+    <path class="l" d="M166 264 V318"/><path class="l" d="M300 264 L380 318"/><path class="l" d="M474 264 V318"/>
+    <rect class="b" x="10" y="320" width="380" height="98" rx="10"/>
+    <text class="t" x="26" y="344">Firebase (Admin SDK, server only)</text>
+    <text class="s" x="26" y="364">Auth: email + password, ID token check</text>
+    <text class="s" x="26" y="381">Realtime Database: users, chat, quiz, sessions</text>
+    <text class="s" x="26" y="398">Cloud Storage: photos, attachments (signed URLs)</text>
+    <rect class="b" x="404" y="320" width="226" height="98" rx="10"/>
+    <text class="t" x="420" y="344">Redis (Render Key Value)</text>
+    <text class="s" x="420" y="364">Channels layer (fan-out)</text>
+    <text class="s" x="420" y="381">Presence sorted sets</text>
+    <text class="s" x="420" y="398">Rate limits · de-duplication</text>
+    <rect class="g" x="520" y="20" width="98" height="22" rx="11"/><text class="gt" x="532" y="35">no SQL database</text>
+   </svg>
+  </figure>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="wrap scroll">
+ <a href="#glance">At a glance</a><a href="#features">Features</a><a href="#architecture">Architecture</a><a href="#stack">Libraries</a><a href="#schema">Data schema</a><a href="#flows">End-to-end flows</a><a href="#security">Security</a><a href="#performance">Performance</a><a href="#testing">Testing</a><a href="#deploy">Deployment</a><a href="#interview">Interview Q&amp;A</a>
+</div></nav>
+
+<main>
+<section id="glance"><div class="wrap">
+ <h2>Small team project, production habits</h2>
+ <p class="lead">These numbers come from the repository on branch <code>release-1.0</code>. They are the ones worth quoting in an interview.</p>
+ <div class="figs" id="figs"></div>
+ <h3>Repository layout</h3>
+ <div class="codehead"><span>Folders and the job of each file</span><button class="copy" data-copy="tree">Copy</button></div>
+<pre id="tree"><code>Alumni-Hub/
+├── manage.py
+├── pracitice/                 Django project package
+│   ├── settings.py            env-driven config, Channels + Redis, Firebase session engine
+│   ├── settings_test.py       in-memory fakes for tests
+│   ├── settings_e2e.py        seeded demo data for browser tests
+│   ├── asgi.py                ProtocolTypeRouter: http → Django, websocket → Channels
+│   └── urls.py
+├── myapp/                     the application
+│   ├── views.py               page views (sign-in, profile, events, jobs, quiz, chat pages)
+│   ├── urls.py                62 routes + 54 legacy redirects
+│   ├── auth.py                sessions, @login_required(roles), @public, Firebase token auth
+│   ├── firebase.py            Admin SDK + Pyrebase setup, pyrebase-style DB wrapper
+│   ├── firebase_sessions.py   Django session backend stored in Realtime Database
+│   ├── store.py               files (Storage, signed URLs) and quiz data
+│   ├── portal.py              directory, events, jobs, interview experiences, quiz logic
+│   ├── dashboard.py           sidebar/top bar, home dashboard, leaderboard, search, parallel reads
+│   ├── chat_store.py          conversations, messages, inbox, unread counts
+│   ├── consumers.py           ChatConsumer (WebSocket)
+│   ├── presence.py            Redis: online status, rate limit, duplicate protection
+│   ├── ws_auth.py             WebSocket auth from the session cookie
+│   ├── routing.py             ws/chat/
+│   ├── notify.py              Gmail SMTP notifications
+│   ├── alumni_api.py          JSON search API (Firebase bearer token)
+│   ├── management/commands/   data migrations, session cleanup, reminder emails
+│   ├── templates/             auth, student, member, chat, quiz pages
+│   ├── static/js/             htmx.min.js, chat-client.js
+│   ├── testing/               fakes for Firebase + Redis, demo seed data
+│   └── tests/                 77 Django tests
+├── e2e/                       8 Playwright browser tests
+├── .github/workflows/         tests.yml, deploy.yml
+├── render.yaml, build.sh, Procfile
+└── requirements.txt, requirements-dev.txt</code></pre>
+</div></section>
+
+<section id="features" class="alt"><div class="wrap">
+ <h2>Three roles, one sign-in</h2>
+ <p class="lead">The role is stored in the user's Firebase profile at sign-up and read at sign-in. Every view declares which roles may open it.</p>
+ <div class="grid3" id="roles"></div>
+</div></section>
+
+<section id="architecture"><div class="wrap">
+ <h2>A layered Django app where Firebase replaces the ORM</h2>
+ <p class="lead">The project started on SQLite and Django models. Release 1.0 moved all data to Firebase, so there are no models and <code>DATABASES = {}</code>. Views stay thin; the data modules hold the logic.</p>
+ <div class="diagram"><pre class="mermaid">
+flowchart TB
+  subgraph Client
+    T[Django templates + htmx]
+    J[chat-client.js]
+  end
+  subgraph ASGI[pracitice.asgi - ProtocolTypeRouter]
+    H[http: Django ASGI app]
+    W[websocket: OriginValidator]
+  end
+  T -->|HTTPS| H
+  J -->|WSS| W
+  H --> M[Middleware: Security, WhiteNoise, Session, CSRF, Messages, Clickjacking]
+  M --> U[myapp.urls]
+  U --> A[auth.login_required roles]
+  A --> V[views.py]
+  V --> P[portal.py]
+  V --> D[dashboard.py]
+  V --> S[store.py]
+  V --> CS[chat_store.py]
+  W --> WA[ws_auth.FirebaseSessionAuthMiddleware]
+  WA --> C[consumers.ChatConsumer]
+  C --> CS
+  C --> PR[presence.py]
+  P --> FB[(Firebase Realtime DB)]
+  D --> FB
+  CS --> FB
+  S --> ST[(Firebase Storage)]
+  M -. sessions .-> FB
+  PR --> R[(Redis)]
+  C -. group_send .-> R
+  V --> N[notify.py - Gmail SMTP]
+ </pre></div>
+ <p class="cap">Solid arrows are calls; dotted arrows are the session store and the Channels layer.</p>
+
+ <h3>Why each layer exists</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Layer</th><th>Responsibility</th><th>Design choice to mention</th></tr></thead>
+  <tbody id="layers"></tbody>
+ </table></div>
+</div></section>
+
+<section id="stack" class="alt"><div class="wrap">
+ <h2>Every library and what it does here</h2>
+ <p class="lead">Runtime packages are pinned in <code>requirements.txt</code> (Python 3.14); test tools in <code>requirements-dev.txt</code>. Highlighted tags mark the ones the architecture depends on.</p>
+ <div id="libs"></div>
+ <div class="note"><strong>Be ready for this question:</strong> <code>views.py</code> still imports <code>pandas</code>, <code>pytz</code>, <code>gspread</code>, <code>gspread_dataframe</code> and <code>google.oauth2</code>, left over from an earlier Google Sheets export. No request path uses them. A file named <code>requirements.txt.txt</code> is an older, unused dependency list. Say you know about them and that removing them is the next clean-up.</div>
+</div></section>
+
+<section id="schema"><div class="wrap">
+ <h2>Data schema: a JSON tree shaped for the reads</h2>
+ <p class="lead">Firebase Realtime Database is one JSON tree. There are no joins, so data is denormalised: each screen reads one or two nodes. Browsers never talk to the database: only the server, through the Admin SDK, reads and writes it.</p>
+
+ <h3>1. Logical entities and relations</h3>
+ <div class="diagram"><pre class="mermaid">
+erDiagram
+  USER ||--o| USER_IMAGE : has
+  USER ||--o{ USER_CONVERSATION : inbox
+  USER ||--o| POINTS : earns
+  USER ||--o{ POINTS_LOG : history
+  USER ||--o{ QUIZ_ANSWER : submits
+  USER ||--o{ QUIZ_COMPLETED : finishes
+  USER ||--o{ JOB_POST : "alumni post"
+  USER ||--o{ EVENT : posts
+  FACULTY ||--o{ EVENT : posts
+  FACULTY ||--o{ QUIZ_CATEGORY : creates
+  QUIZ_CATEGORY ||--o{ QUESTION : contains
+  QUESTION ||--o{ QUIZ_ANSWER : answered_by
+  CONVERSATION ||--|{ USER : members
+  CONVERSATION ||--o{ MESSAGE : holds
+  CONVERSATION ||--o{ USER_CONVERSATION : indexed_in
+  EVENT ||--o| ATTACHMENT : file
+  JOB_POST ||--o| ATTACHMENT : file
+  USER {
+    string uid PK "Firebase Auth uid"
+    string role "student or alumni"
+    string roll "college roll number"
+    string firstname
+    string lastname
+    string batch
+    string department
+    string oemail "sign-in email"
+    string pmeail "personal email"
+    string phone
+    string workingat "alumni only"
+    string designation "alumni only"
+  }
+  FACULTY {
+    string uid PK
+    string role "faculty"
+    string username
+    string email
+    string designation
+  }
+  CONVERSATION {
+    string cid PK "c_ + 24 random chars"
+    string type "direct"
+    map members "uid: true"
+    int created_at "ms"
+    int updated_at "ms"
+  }
+  MESSAGE {
+    string id PK "push id, time ordered"
+    string sender "uid"
+    string text "max 2000"
+    int created_at "ms"
+    string client_id "for de-duplication"
+  }
+  USER_CONVERSATION {
+    string uid PK
+    string cid PK
+    string with "other uid"
+    string last_text "preview, 120 chars"
+    int unread
+    int last_read_at
+  }
+  EVENT {
+    string id PK "uuid4"
+    string title
+    string description
+    date startdate
+    date enddate
+    string notification_pushedby "role"
+    string sender_id
+  }
+  JOB_POST {
+    string post_id PK "uuid4"
+    string company_name
+    string profile "role title"
+    string rounds
+    date interview_date
+    date last_date
+    string posted_by
+  }
+  QUIZ_CATEGORY {
+    int id PK "transaction counter"
+    string title
+    string detail
+    string image_path
+  }
+  QUESTION {
+    int id PK
+    int category_id FK
+    string question
+    string opt_1
+    string opt_2
+    string opt_3
+    string opt_4
+    string right_opt
+  }
+  QUIZ_ANSWER {
+    string push_id PK
+    int question_id FK
+    string right_answer "chosen option"
+  }
+  QUIZ_COMPLETED {
+    string uid PK
+    int category PK
+    int score
+    string at
+  }
+  POINTS {
+    string uid PK
+    int point
+  }
+ </pre></div>
+ <p class="cap">"Entities" are logical; physically each is a path in the JSON tree below.</p>
+
+ <h3>2. Physical layout of the Realtime Database</h3>
+ <div class="codehead"><span>Firebase paths</span><button class="copy" data-copy="rtdb">Copy</button></div>
+<pre id="rtdb"><code>/
+├── users/&lt;uid&gt;/details                     {role, roll, firstname, lastname, batch, department, oemail, pmeail, phone, workingat, designation}
+├── faculty/&lt;uid&gt;/details                   {role:"faculty", username, email, workingat, designation}
+├── user_images/&lt;uid&gt;                       {path, name}          → file in Cloud Storage
+├── sessions/&lt;session key&gt;                  {data, expire}        → Django session (signed), server only
+│
+├── conversations/&lt;cid&gt;                     {type, members:{uid:true}, created_at, updated_at}
+├── direct_conversations/&lt;uidA&gt;_&lt;uidB&gt;      &lt;cid&gt;                 → one chat per pair (uids sorted)
+├── messages/&lt;cid&gt;/&lt;push id&gt;                {sender, text, created_at, client_id}
+├── user_conversations/&lt;uid&gt;/&lt;cid&gt;          {with, updated_at, last_text, last_sender, last_at, unread, last_read_at}
+├── presence/&lt;uid&gt;                          {last_seen}
+│
+├── event_notification/&lt;id&gt;/details        {title, description, startdate, enddate, date, notification_pushedby, sender_id}
+├── view_status/&lt;uid&gt;/notification/&lt;id&gt;/status            {isopen}   → unseen-event badge
+├── interview_posts/&lt;post_id&gt;              {company_name, profile, description, rounds, interview_date, last_date, sender_name, ...}
+├── view_interview_post_status/&lt;uid&gt;/notification/&lt;id&gt;/status {isopen} → unseen-job badge
+├── notification_files/&lt;event or post id&gt; {path, name}
+├── Interview_Exp/&lt;id&gt;/details             {name, company, exp, roll, role, posted_at}
+│
+├── quiz/
+│   ├── counters/{category,question}       last id (incremented in a transaction)
+│   ├── categories/c&lt;id&gt;                   {id, title, detail, image_path, image_name}
+│   ├── questions/c&lt;cat&gt;/q&lt;id&gt;             {id, category_id, question, opt_1..opt_4, right_opt}
+│   ├── answers/&lt;uid&gt;/c&lt;cat&gt;/&lt;push&gt;        {question_id, right_answer}
+│   ├── completed/&lt;uid&gt;/c&lt;cat&gt;             {score, at}   written once (transaction)
+│   └── attempts/c&lt;cat&gt;/&lt;uid&gt;/&lt;push&gt;       {time}
+├── points/&lt;uid&gt;                            {point}       leaderboard total
+├── points_log/&lt;uid&gt;/&lt;push&gt;                 {points, at}  weekly / monthly leaderboards
+└── last_login/&lt;uid&gt;, last_update/&lt;uid&gt;, online_status/&lt;uid&gt;   legacy activity fields</code></pre>
+
+ <h3>3. Redis keys</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Key</th><th>Type</th><th>Purpose</th><th>Expiry</th></tr></thead>
+  <tbody id="redis"></tbody>
+ </table></div>
+
+ <h3>4. Cloud Storage</h3>
+ <p>Files are stored at <code>&lt;folder&gt;/&lt;uuid4&gt;/&lt;original name&gt;</code> in folders <code>user_images</code>, <code>files</code> (event and job attachments) and <code>category_images</code>. Nothing is public: pages get a V4 signed URL that expires after one hour. Uploads are checked for MIME type and size first (images up to 5 MB; PDF, Word and images up to 10 MB).</p>
+</div></section>
+
+<section id="flows" class="alt"><div class="wrap">
+ <h2>End-to-end flows</h2>
+ <p class="lead">Each flow is what actually happens in the code, with the file that does it. These are the ones to draw on a whiteboard.</p>
+
+ <h3>Flow 1: Sign-up</h3>
+ <ol class="steps">
+  <li>The user opens <code>/signUp/?role=student|alumni|faculty</code>. The role is checked against an allow-list, so nobody can invent one.</li>
+  <li><code>postsignUp</code> checks the two passwords match, then calls Pyrebase <code>create_user_with_email_and_password</code> (Firebase Auth REST API).</li>
+  <li>The profile is written with the Admin SDK: <code>users/&lt;uid&gt;/details</code> for students and alumni, <code>faculty/&lt;uid&gt;/details</code> for faculty.</li>
+  <li>Firebase errors (<code>EMAIL_EXISTS</code>, <code>WEAK_PASSWORD</code>, <code>INVALID_EMAIL</code>) become readable messages; the form keeps its values.</li>
+ </ol>
+
+ <h3>Flow 2: Sign-in and server-side session</h3>
+ <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor U as User
+  participant B as Browser
+  participant V as views.postsignIn
+  participant FA as Firebase Auth
+  participant DB as Realtime DB
+  participant SE as firebase_sessions
+  U->>B: email, password, keep me signed in
+  B->>V: POST /postsignIn/ with CSRF token
+  V->>FA: sign_in_with_email_and_password (Pyrebase)
+  FA-->>V: idToken, localId (uid)
+  V->>DB: read users/uid/details, else faculty/uid/details
+  DB-->>V: role and roll
+  V->>FA: verify_id_token (Admin SDK)
+  FA-->>V: uid, auth_time
+  V->>SE: cycle_key then save uid, role, roll, auth_time
+  SE->>DB: set sessions/key = data, expire
+  V-->>B: 302 to role home, Set-Cookie sessionid (HttpOnly, Secure, SameSite Lax)
+ </pre></div>
+ <p class="cap">No Firebase token is kept in the session. Only <code>auth_time</code> is stored, for the revocation check in Flow 3.</p>
+
+ <h3>Flow 3: Every authenticated request</h3>
+ <div class="diagram"><pre class="mermaid">
+flowchart LR
+  R[Request] --> S{session has uid?}
+  S -- no --> L[flush, redirect to login or JSON 401]
+  S -- yes --> C{checked within 30 min?}
+  C -- yes --> RO
+  C -- no --> G[Admin SDK get_user uid]
+  G --> X{deleted, disabled or tokens revoked after auth_time?}
+  X -- yes --> L
+  X -- no --> RO{role allowed for this view?}
+  RO -- no --> F[403]
+  RO -- yes --> O{URL carries a user id?}
+  O -- not mine --> F
+  O -- none or mine --> V[call view with session uid]
+ </pre></div>
+ <p class="cap"><code>auth.login_required(roles, api)</code>. The user id always comes from the session, never from the URL, which closes IDOR holes. Old URLs that carried a user id now redirect.</p>
+
+ <h3>Flow 4: Sending a chat message in real time</h3>
+ <div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant A as Sender tab (chat-client.js)
+  participant C as ChatConsumer
+  participant R as Redis
+  participant Q as Save queue (asyncio task)
+  participant DB as Realtime DB
+  participant B as Receiver tabs
+  A->>C: type message, conversation, text, client_id
+  C->>C: session re-check every 60 s, text 1 to 2000 chars
+  C->>DB: members of conversation (cached per socket)
+  C->>R: SET chat:sent:uid:client_id NX EX 600
+  alt already seen
+    C-->>A: ack duplicate
+  end
+  C->>R: INCR chat:rate:uid:window (20 per 10 s)
+  alt over limit
+    C-->>A: error rate_limited
+  end
+  C->>Q: enqueue in order
+  Q->>DB: one multi-path update: message, conversation, every inbox row
+  Q-->>A: ack with stored message
+  Q->>R: group_send user_uid for each member
+  R-->>B: message event to all open tabs
+  Q->>DB: unread +1 for others (transaction, background)
+  B->>C: type read
+  C->>DB: last_read_at, unread 0
+  C->>R: group_send read receipt
+  R-->>A: read event, shows Seen
+ </pre></div>
+ <p class="cap">The client keeps unacknowledged messages in an outbox and re-sends them on reconnect; the <code>client_id</code> check stops duplicates. Reconnects use exponential backoff from 1 s to 30 s with jitter.</p>
+
+ <h3>Flow 5: WebSocket connect, presence and logout</h3>
+ <ol class="steps">
+  <li>The browser opens <code>wss://host/ws/chat/</code>. <code>OriginValidator</code> rejects other sites (stops cross-site WebSocket hijacking).</li>
+  <li><code>FirebaseSessionAuthMiddleware</code> reads the <code>sessionid</code> cookie, loads the Firebase session and runs the same account check as HTTP. Not signed in: the socket closes with code 4001 and the client stops retrying.</li>
+  <li>The consumer joins group <code>user_&lt;uid&gt;</code> so every tab of a user gets every event.</li>
+  <li>Presence: the tab is added to Redis sorted set <code>presence:&lt;uid&gt;</code> scored by time. A ping every 25 s refreshes it; entries older than 70 s are pruned. If this was the first live tab, an <code>online</code> event goes to everyone the user chats with.</li>
+  <li>When the last tab closes, <code>last_seen</code> is written to Firebase and an <code>offline</code> event is broadcast. A crashed tab ages out on its own.</li>
+  <li>Logout sends <code>chat.logout</code> to the user's group, which closes all their sockets at once.</li>
+ </ol>
+
+ <h3>Flow 6: Quiz and creds</h3>
+ <div class="diagram"><pre class="mermaid">
+flowchart LR
+  F[Faculty creates quiz: up to 50 questions, 2-4 options, one correct] --> Q[(quiz/categories, quiz/questions)]
+  S[Student opens quiz] --> D{already completed?}
+  D -- yes --> RES[Result page]
+  D -- no --> N[next unanswered question]
+  N --> A[POST answer, must be one of the options, else Not Submitted]
+  A --> W[(quiz/answers: once per question)]
+  W --> N
+  N -- none left --> SC[score = right answers]
+  SC --> T{transaction on quiz/completed: first time?}
+  T -- yes --> P[points +score in transaction, append points_log]
+  T -- no --> RES
+  P --> RES
+  P --> LB[Leaderboard: all time from points, week or month from points_log]
+ </pre></div>
+ <p class="cap">Two transactions make the reward idempotent: refreshing or double-submitting the last answer cannot award creds twice.</p>
+
+ <h3>Flow 7: Posting an event or a job</h3>
+ <ol class="steps">
+  <li>Any role posts an event; only alumni post jobs. Input is trimmed and length-capped, dates are parsed, and end cannot be before start.</li>
+  <li>The record is written with a <code>uuid4</code> id.</li>
+  <li>One multi-path <code>update</code> marks it unseen for every other user (<code>view_status/&lt;uid&gt;/...{isopen:false}</code>). Jobs go to students and faculty.</li>
+  <li>An optional attachment is validated and uploaded to Cloud Storage.</li>
+  <li>For events, <code>notify.send_email</code> mails the configured list over Gmail SMTP (SSL, port 465). If email is not configured, it logs and carries on.</li>
+  <li>Opening the item sets <code>isopen:true</code>; the sidebar badge is the count of unseen items.</li>
+ </ol>
+
+ <h3>Flow 8: The JSON search API</h3>
+ <p><code>POST /api/chat/search/</code> with <code>Authorization: Bearer &lt;Firebase ID token&gt;</code>. It is CSRF-exempt because it uses no cookie. The token is checked with <code>verify_id_token(check_revoked=True)</code>, the role is looked up in the database, the body is limited to 4 KB, and every field is validated (query 2 to 120 chars, limit 1 to 20, typed flags). It returns people, jobs and events, optionally user counts, and never emails or phone numbers.</p>
+</div></section>
+
+<section id="security"><div class="wrap">
+ <h2>Security was designed in, not added later</h2>
+ <p class="lead">Each row is a real attack and the code that stops it.</p>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Threat</th><th>Defence</th><th>Where</th></tr></thead>
+  <tbody id="sec"></tbody>
+ </table></div>
+</div></section>
+
+<section id="performance" class="alt"><div class="wrap">
+ <h2>Performance: the database is 340 ms away</h2>
+ <p class="lead">Each Firebase read is a network round trip, so the code cuts the number of trips rather than tuning queries.</p>
+ <div class="grid3" id="perf"></div>
+</div></section>
+
+<section id="testing"><div class="wrap">
+ <h2>Tests run the real code against fake services</h2>
+ <p class="lead"><code>myapp/testing/fakes.py</code> replaces Firebase (database, storage, auth) and Redis presence in memory. Views, decorators, the session backend and the chat consumer run unchanged, with no network and no secrets.</p>
+ <div class="figs" id="testfigs"></div>
+ <div class="grid3" style="margin-top:16px" id="tests"></div>
+ <div class="codehead"><span>Run them locally</span><button class="copy" data-copy="runtests">Copy</button></div>
+<pre id="runtests"><code>pip install -r requirements.txt -r requirements-dev.txt
+python -m playwright install chromium
+coverage run manage.py test myapp && coverage report --fail-under=80
+pytest                       # browser tests (pytest.ini points at e2e/)</code></pre>
+</div></section>
+
+<section id="deploy" class="alt"><div class="wrap">
+ <h2>Deployment: tested before it ships</h2>
+ <p class="lead">GitHub Actions tests every push. Deploys are manual and run the same tests first.</p>
+ <div class="diagram"><pre class="mermaid">
+flowchart LR
+  Dev[git push] --> GH[GitHub]
+  GH --> T1[Tests workflow: Django tests + coverage 80 percent]
+  T1 --> T2[Playwright browser tests]
+  GH -. manual Run workflow .-> DW[Deploy workflow]
+  DW --> T1
+  T2 --> HK[POST Render deploy hook secret]
+  HK --> RB[Render build: build.sh pip install + collectstatic]
+  RB --> RS[Start: daphne pracitice.asgi]
+  RS --> POLL[Poll /login/ until HTTP 200]
+  RS --- KV[(Render Key Value Redis, noeviction)]
+  RS --- FB[(Firebase)]
+ </pre></div>
+ <h3>Configuration in production</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Variable</th><th>Purpose</th></tr></thead>
+  <tbody id="env"></tbody>
+ </table></div>
+ <h3>Problems hit while deploying</h3>
+ <div class="scroll"><table class="stack">
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+  <tbody id="probs"></tbody>
+ </table></div>
+</div></section>
+
+<section id="interview"><div class="wrap">
+ <h2>Interview questions, answered from the code</h2>
+ <p class="lead">Open each one and practise saying the answer in under a minute.</p>
+ <div id="qa"></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Prepared from the AlumniHub repository, branch release-1.0. Diagrams are drawn with Mermaid from text in this page.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+
+const figs=[["3","user roles: student, alumni, faculty"],["62","routes, plus 54 legacy redirects"],["0","SQL tables: all data in Firebase"],["85","automated tests (77 Django + 8 browser)"],["80%","coverage gate in CI"],["20 / 10 s","chat rate limit per user"]];
+$('figs').innerHTML=figs.map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+
+const roles=[
+ ["Student",["Home dashboard: creds, rank, profile completeness, upcoming events, latest jobs, quiz of the day","Directory of students and alumni with search and filters","Events: read and post, unseen badges","Jobs posted by alumni","Interview experiences by company","Quizzes that award creds; weekly, monthly and all-time leaderboard","Real-time chat with typing, read receipts and online status"]],
+ ["Alumni",["Everything a student has","Post job openings with attachments; students and faculty see them as new","Add work details (company, designation) to the profile","Share interview experiences"]],
+ ["Faculty",["Dashboard: student and alumni counts, top 5 leaderboard, own events","Create quizzes and follow results by batch, see each student's answers","Post events, read jobs and interview experiences","Only faculty see members' contact details"]]
+];
+$('roles').innerHTML=roles.map(([t,l])=>`<div class="card"><h3>${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+const layers=[
+ ["asgi.py","Routes HTTP to Django and WebSockets to Channels","One process, one port serves both; Daphne instead of gunicorn"],
+ ["Middleware","Security headers, static files, session, CSRF, clickjacking","HTTPS redirect and HSTS only when DEBUG is off"],
+ ["auth.py","Who you are and what you may open","Decorator on every view; a test fails if a view has none"],
+ ["views.py","Read the request, call data modules, render a template","Thin; no database code beyond simple reads"],
+ ["portal.py, dashboard.py","Business logic for each screen","Load a whole node once, filter in Python"],
+ ["store.py, chat_store.py","Persistence: Firebase paths, ids, transactions","Return objects with the old model attribute names so templates did not change"],
+ ["consumers.py, presence.py","Real-time events and Redis state","Async; blocking Firebase calls run in threads via sync_to_async"]
+];
+$('layers').innerHTML=layers.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const libs=[
+ ["Web framework and server",[
+  ["Django 4.2.30","key","Web framework: URL routing, views, templates, forms, CSRF, sessions, messages, security middleware. Only the needed contrib apps are installed (no admin, no contrib.auth)."],
+  ["daphne 4.2.3","key","ASGI server from the Django Channels project. Serves HTTP and WebSockets on one port; listed first in INSTALLED_APPS so runserver uses it too."],
+  ["channels[daphne] 4.3.2","key","Django Channels: WebSocket consumers (AsyncJsonWebsocketConsumer), URLRouter, ProtocolTypeRouter, OriginValidator, groups."],
+  ["channels-redis 4.3.0","key","Channel layer backend: sends events between server processes through Redis so a message reaches the right tabs."],
+  ["redis 5.2.1","key","redis-py client, sync and asyncio. Used directly for presence, rate limits and duplicate checks. Pinned: 8.x dropped WebSockets about every minute."],
+  ["asgiref","","Comes with Django. sync_to_async and async_to_sync bridge blocking Firebase calls and async consumers."],
+  ["whitenoise 6.9.0","","Serves /static/ from Django, since Daphne does not. Compressed, hashed file names in production."]
+ ]],
+ ["Firebase and Google",[
+  ["firebase-admin 7.7.0","key","Admin SDK, server side: Realtime Database reads, writes, transactions and queries; Cloud Storage uploads and signed URLs; verify_id_token and get_user for auth checks."],
+  ["Pyrebase4 4.9.0","","Wrapper over the Firebase Auth REST API. Used only for sign-in, sign-up and password-reset emails."],
+  ["google-auth 2.62.0","","Google credentials library used by firebase-admin and gspread."],
+  ["requests 2.34.2","","HTTP client used by Pyrebase."],
+  ["gspread 6.2.1, gspread-dataframe 4.0.0","","Google Sheets client. Imported in views.py from an earlier export feature; not used now."],
+  ["pandas 3.1.0","","DataFrames for that Sheets export. Imported, not used now."]
+ ]],
+ ["Utilities",[
+  ["pytz 2026.6","","Time zones; imported in views.py. Code uses datetime.timezone.utc."],
+  ["schedule 1.2.2","","In-process job scheduler used by the inactive-user email commands."]
+ ]],
+ ["Testing (requirements-dev.txt)",[
+  ["pytest 9.2.0","","Runs the browser tests in e2e/."],
+  ["pytest-playwright 0.10.0, playwright 1.64.1","key","Drives real Chromium: two users chatting live, quiz, job posting, navigation."],
+  ["coverage 7.17.1","","Measures test coverage; CI fails under 80 percent."],
+  ["django.test (built in)","","TestCase, Client and test runner for the 77 app tests."]
+ ]],
+ ["Front end",[
+  ["Django templates","","Server-rendered HTML with template inheritance (student/base.html)."],
+  ["htmx (static/js/htmx.min.js)","key","hx-boost turns links and forms into AJAX swaps, so the sidebar never reloads and the chat socket stays open."],
+  ["chat-client.js (own code)","key","Vanilla JS: one WebSocket per tab, outbox, reconnect with backoff, heartbeat, pub/sub API window.AlumniChat, unread badge, local time formatting."],
+  ["Plus Jakarta Sans","","Google Font for the UI; CSS custom properties for the navy and gold theme."],
+  ["jQuery countdownTimer","","Vendored in static/ from an earlier version; no current template loads it."]
+ ]],
+ ["Python standard library worth naming",[
+  ["concurrent.futures","","ThreadPoolExecutor with 16 workers runs independent Firebase reads in parallel."],
+  ["asyncio","","Per-socket queue and worker task that saves messages in order."],
+  ["secrets, uuid, random","","Unguessable conversation ids, record ids, push-id randomness."],
+  ["smtplib, email","","Gmail SMTP over SSL for event emails."],
+  ["threading, inspect, functools","","Lock for push ids; decorator reads view signatures; wraps and cached_property."]
+ ]],
+ ["Infrastructure",[
+  ["Firebase Authentication","key","Email and password accounts, password reset, token revocation."],
+  ["Firebase Realtime Database","key","The only database: profiles, chat, quiz, events, sessions."],
+  ["Cloud Storage for Firebase","","Profile photos, attachments, quiz images."],
+  ["Render","","Web service (free plan) plus Key Value (Redis) from render.yaml."],
+  ["GitHub Actions","","Tests on every push; manual deploy via a secret Render deploy hook."],
+  ["Gmail SMTP","","Notification emails with an App Password from the environment."]
+ ]]
+];
+$('libs').innerHTML=libs.map(([g,rows])=>`<h3>${g}</h3><div class="scroll"><table class="stack"><thead><tr><th>Library</th><th>Role here</th></tr></thead><tbody>${rows.map(([n,k,d])=>`<tr><td>${n}${k?' <span class="tag key">core</span>':''}</td><td>${d}</td></tr>`).join('')}</tbody></table></div>`).join('');
+
+const redis=[["presence:&lt;uid&gt;","sorted set","One member per open tab, scored by last heartbeat. Online if any score is within 70 s","140 s, refreshed"],["chat:rate:&lt;uid&gt;:&lt;window&gt;","counter","Messages in the current 10 s window; limit 20","20 s"],["chat:sent:&lt;uid&gt;:&lt;client_id&gt;","string","Set with NX: a retried message is acknowledged, not stored twice","600 s"],["asgi:*, group keys","managed by channels-redis","Channel layer groups user_&lt;uid&gt; and message delivery","by the library"]];
+$('redis').innerHTML=redis.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const sec=[
+ ["Stolen session id reused","New session key at every sign-in (cycle_key); HttpOnly, Secure, SameSite=Lax cookie; sessions stored server-side","auth.py, settings.py"],
+ ["Account disabled or password changed","Account re-checked with Firebase every 30 min; sessions started before token revocation end","auth._firebase_account_still_valid"],
+ ["IDOR: reading another user's data by changing the URL","No user id in any URL; the id always comes from the session; old URLs redirect","urls.py, auth.login_required"],
+ ["Role escalation","Role read from the stored profile, never the form at sign-in; allow-list at sign-up; roll, role and email cannot be edited","views.postsignIn, update_profile"],
+ ["Cross-site WebSocket hijacking","OriginValidator allow-list on the socket","asgi.py"],
+ ["Chat spam and double sends","Redis rate limit 20 per 10 s; client_id de-duplication; 2000 character cap","presence.py, consumers.py"],
+ ["Reading someone else's chat","Membership checked for every message, typing, read and history request; conversation ids are random","consumers.py, views.conversation_history"],
+ ["Path injection into Firebase keys","Keys validated with ^[A-Za-z0-9_-]{1,128}$ before building a path","store._key, chat_store regexes"],
+ ["Malicious uploads, public file links","MIME allow-list and size cap; files private with 1-hour signed URLs; random folder per upload","store.py"],
+ ["Account enumeration","Password reset shows the same page whether or not the email exists","views.forgot_password"],
+ ["Leaking personal data","Directory, search and API return directory fields only; contact details are for faculty","portal.public_profile, alumni_api"],
+ ["Secrets in code","SECRET_KEY, Firebase service account, email password from environment; app refuses to start with the dev key when DEBUG is off","settings.py, firebase.py, notify.py"],
+ ["Plain HTTP","SECURE_SSL_REDIRECT, HSTS 30 days, trusted proxy header, nosniff","settings.py"]
+];
+$('sec').innerHTML=sec.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const perf=[
+ ["Parallel reads","dashboard.parallel() runs independent reads (profile, badges, unread count, photo, events, jobs) together in a 16-thread pool. Page time is the slowest read, not the sum."],
+ ["One read per node","Directory, search and leaderboard load users once and filter in Python, instead of one request per person (no N+1)."],
+ ["Multi-path writes","A chat message, the conversation timestamp and every member's inbox row are one atomic update. Event fan-out to all users is one write."],
+ ["Inbox per user","user_conversations/&lt;uid&gt; holds preview and unread count, so the inbox and badge never scan messages."],
+ ["Time-ordered ids","Message ids are Firebase-style push ids built from the server clock, so order_by_key plus limit_to_last pages history 50 at a time."],
+ ["Async chat path","Typing, read receipts and presence never wait for a message save; a per-socket queue saves messages in order; unread counters update in the background; bursts of read receipts collapse."],
+ ["Caching","Conversation members are cached per socket; account checks run once per 30 min; signed URLs are cached per object."],
+ ["No full page reloads","htmx hx-boost swaps only the page body, so the WebSocket survives navigation."]
+];
+$('perf').innerHTML=perf.map(([t,d])=>`<div class="card"><h3>${t}</h3><p style="margin:0">${d}</p></div>`).join('');
+
+$('testfigs').innerHTML=[["26","flow tests"],["23","core tests"],["13","chat tests"],["8","page tests"],["7","API tests"],["8","browser tests"]].map(([b,s])=>`<div class="fig"><b>${b}</b><span>${s}</span></div>`).join('');
+const tests=[
+ ["What the Django tests prove",["Every view has an auth decorator and the right roles","Sign-up, sign-in, logout ends the session server-side","A disabled account is signed out at the next re-check","Forgot-password never reveals whether an account exists","Students cannot change roll, role or work details","Quiz creds are awarded only once; answers must be real options","Events and jobs show as unseen to the right people","Chat: membership, rate limit, duplicates, read receipts, paging"]],
+ ["What the browser tests prove",["Sign in as each role and sign out","Sidebar navigation never reloads the page","Two browsers chat in real time","Take a quiz and see creds","Faculty create a quiz","Alumni post a job; a student sees it","Wrong password shows an error"]],
+ ["Test settings",["settings_test.py: ALUMNIHUB_FAKE_FIREBASE, in-memory channel layer","settings_e2e.py: seeded demo users and data","apps.ready() installs the fakes before any request","coverage.py omits migrations and tests"]]
+];
+$('tests').innerHTML=tests.map(([t,l])=>`<div class="card"><h3>${t}</h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+const env=[["SECRET_KEY","Django signing key; Render generates it"],["DEBUG","False in production: turns on HTTPS redirect, HSTS, secure cookies, hashed static files"],["REDIS_URL","Channel layer and presence; wired from the Key Value service"],["FIREBASE_SERVICE_ACCOUNT_JSON","Admin SDK key as a secret, not a file"],["RENDER_EXTERNAL_HOSTNAME","Set by Render; added to ALLOWED_HOSTS, CSRF and WebSocket origins"],["ALUMNIHUB_EMAIL_ADDRESS / _PASSWORD / _EVENT_EMAILS","Optional Gmail notifications"],["RENDER_DEPLOY_HOOK_URL","GitHub secret that triggers a deploy"]];
+$('env').innerHTML=env.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const probs=[["Chat failed under gunicorn","gunicorn is WSGI only; no WebSockets","Run Daphne (ASGI)"],["No CSS or JS in production","Daphne does not serve static files","WhiteNoise plus collectstatic in build.sh"],["Sign-in broke after adding Daphne","New pyOpenSSL broke oauth2client used by Pyrebase's database code","Use the Firebase Admin SDK for the database; Pyrebase for auth only"],["WebSockets dropped every minute","redis-py 8.x timed out inside channels-redis","Pin redis 5.2.1"],["Wrong code went live","The deploy hook builds the branch set on Render","Keep render.yaml branch and workflow ref the same"],["DisallowedHost and CSRF errors","Host missing from settings","Build them from RENDER_EXTERNAL_HOSTNAME"],["First visit takes about a minute","Free instance sleeps after 15 minutes","Accepted for the free tier"]];
+$('probs').innerHTML=probs.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const qa=[
+ ["Walk me through the architecture.","Browser to Daphne on Render. Daphne is an ASGI server, so asgi.py routes HTTP to Django and WebSockets to Channels. Django views are thin and call data modules (portal, dashboard, store, chat_store) that talk to Firebase Realtime Database and Storage through the Admin SDK. Chat events go through a Redis channel layer, and Redis also holds presence, rate limits and de-duplication. There is no SQL database; even Django sessions are stored in Firebase."],
+ ["Why Firebase instead of PostgreSQL?","Firebase gave us authentication, a hosted database and file storage in one free service, with password reset and token revocation built in, and no database server to run on Render's free tier (free Postgres expires after 30 days). The cost is no joins and no ad-hoc queries, so I denormalised: per-user inbox rows, unseen-status nodes and a points total. If the app grew I would move relational data such as profiles, jobs and quizzes to Postgres and keep Firebase Auth."],
+ ["How does authentication work?","Firebase checks the password once, through Pyrebase. The server then verifies the ID token with the Admin SDK, rotates the session key and stores uid, role, roll and auth_time in a server-side session in Firebase. After that the session cookie identifies the user. Every 30 minutes the account is re-checked: if it was deleted, disabled, or its tokens were revoked after auth_time (for example a password change), the session ends."],
+ ["Why write a custom session backend?","There are no Django models and no SQL database, and the cookie must not carry data. firebase_sessions.SessionStore implements load, save, exists, delete and clear_expired over sessions/&lt;key&gt;. Creating a session uses a transaction so two workers can never claim the same key. A management command deletes expired ones."],
+ ["How does role-based access work?","A decorator, login_required(roles, api). It checks the session, re-checks the account, checks the role, refuses any user id in the URL that is not yours, then injects the session uid into the view. api=True returns JSON 401/403 instead of redirects. There is also @public and firebase_token_required for the API, and a test fails if any view has no decorator."],
+ ["How does real-time chat work end to end?","Each tab opens one WebSocket. The consumer joins a Redis group per user. When you send, the server validates the text, checks membership, rejects retries by client_id, applies a rate limit, and queues the message. A worker saves it with one multi-path update (message, conversation, both inboxes), acknowledges the sender, and broadcasts to every member's group, which reaches all their tabs. Unread counts update in the background. Read receipts and typing events go the same way."],
+ ["What happens if the network drops while sending?","The client keeps the message in an outbox until it receives an ack. On reconnect, with exponential backoff and jitter, it re-sends. The server stores client_id in Redis with SET NX for 10 minutes, so the retry gets a duplicate ack instead of a second copy. Messages already queued are still saved after the tab closes."],
+ ["How do you know if someone is online?","A Redis sorted set per user holds one entry per open tab, scored by its last heartbeat (every 25 s). A user is online if any entry is newer than 70 s. This is crash-safe: a tab that dies without closing just ages out. When the first tab connects or the last one closes, an online or offline event goes to everyone the user chats with, and last_seen is saved in Firebase."],
+ ["How do you stop the leaderboard being gamed?","Creds are awarded only when quiz/completed is written for the first time, inside a Firebase transaction. The points total is updated in another transaction, and each answer is recorded once per question. Answers must match one of the options or are stored as Not Submitted."],
+ ["How did you make pages fast with a remote database?","Each read is about 340 ms away, so I reduced round trips: independent reads run in parallel in a thread pool, each screen loads whole nodes once and filters in Python, and writes that fan out are single multi-path updates. htmx avoids full page reloads."],
+ ["How do you test code that depends on Firebase and Redis?","I wrote in-memory fakes of the database (including transactions and ordered queries), Storage, Auth and presence. They replace the services underneath, so the real views, decorators, session engine and consumer run. 77 Django tests plus 8 Playwright tests, including two browsers chatting live. CI enforces 80 percent coverage."],
+ ["How is it deployed?","render.yaml defines the web service and a Redis Key Value instance. Tests run on every push. Deploy is a manual GitHub Actions workflow that runs the tests, calls Render's deploy hook from a secret, then polls /login/ until it returns 200. Secrets live in environment variables."],
+ ["What was the hardest bug?","WebSockets dropping about once a minute in production. It came from redis-py 8.x timing out inside channels-redis. Pinning redis 5.2.1 fixed it. Another: adding Daphne pulled in a pyOpenSSL that broke Pyrebase's oauth2client code, which is why the database moved to the Admin SDK."],
+ ["What would you improve next?","Remove the unused imports and the old requirements file; move the old inactive-user email commands to environment-based credentials and a real scheduler; add Firebase-side indexes or a search service for the directory as users grow, since search scans all users; support group chats, which the conversation model already allows with type and members; add push notifications."],
+ ["How does it scale?","Daphne processes are stateless: sessions are in Firebase and socket fan-out is in Redis, so more instances can run behind a load balancer. The limits are the full-node scans for directory and search, and Firebase's single-tree write throughput. Chat reads touch only one conversation, so they do not grow with total messages."]
+];
+$('qa').innerHTML=qa.map(([q,a])=>`<details><summary>${q}</summary><div><p>${a}</p></div></details>`).join('');
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button.copy');if(!b)return;
+ const t=$(b.dataset.copy).innerText;
+ navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)}).catch(()=>{b.textContent='Select and copy';});
+});
+
+if(window.mermaid){
+ mermaid.initialize({startOnLoad:false,securityLevel:'strict',theme:'base',
+  themeVariables:{fontFamily:'Plus Jakarta Sans, sans-serif',primaryColor:'#e8edf7',primaryBorderColor:'#102b5e',primaryTextColor:'#111827',lineColor:'#102b5e',secondaryColor:'#fff4d6',tertiaryColor:'#ffffff',actorBkg:'#102b5e',actorTextColor:'#ffffff',actorBorder:'#102b5e',signalColor:'#102b5e',noteBkgColor:'#fff4d6'},
+  er:{useMaxWidth:false},sequence:{useMaxWidth:true},flowchart:{useMaxWidth:true}});
+ mermaid.run({querySelector:'.mermaid'}).catch(err=>console.error(err));
+}
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 
 Firebase checks the password once at sign-in; after that the Django session
 (stored server-side) identifies the user. Every view is either marked @public
-or wrapped in @login_required, and tests.py fails if a URL is neither.
+Every view has explicit public, session, or token-based auth.
 
 No Firebase tokens are kept: at sign-in the ID token is verified with the Admin
 SDK and only its auth_time is stored. The periodic re-check asks the Admin SDK
@@ -104,6 +104,42 @@ def login_required(roles=ANY_ROLE, api=False):
         wrapper.auth_roles = tuple(roles)
         return wrapper
     return decorator
+
+
+def firebase_token_required(view):
+    """Authenticate server-to-server JSON requests with a Firebase ID token."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        authorization = request.headers.get("Authorization", "")
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            return JsonResponse({"error": "authentication required"}, status=401)
+
+        try:
+            decoded = admin_auth.verify_id_token(token, check_revoked=True)
+        except (ValueError, firebase_exceptions.FirebaseError):
+            return JsonResponse({"error": "authentication required"}, status=401)
+
+        uid = decoded.get("uid")
+        if not uid:
+            return JsonResponse({"error": "authentication required"}, status=401)
+
+        from .firebase import database
+
+        details = database.child("users").child(uid).child("details").get().val() or {}
+        role = details.get("role")
+        if role not in ANY_ROLE:
+            faculty = database.child("faculty").child(uid).child("details").get().val() or {}
+            role = FACULTY if faculty.get("role") == FACULTY else None
+        if role not in ANY_ROLE:
+            return JsonResponse({"error": "forbidden"}, status=403)
+
+        request.firebase_uid = uid
+        request.firebase_role = role
+        return view(request, *args, **kwargs)
+
+    wrapper.auth_roles = ("firebase_token",)
+    return wrapper
 
 
 def public(view):

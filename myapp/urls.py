@@ -1,9 +1,10 @@
 from django.urls import path
 
-from . import views
+from . import alumni_api, views
 
 # No URL here carries a user id: the signed-in user always comes from the session.
 urlpatterns = [
+    path('api/chat/search/', alumni_api.chat_search, name="chat_search"),
     path('', views.home, name="home"),
     path('login/', views.signIn, name="login"),
     path('postsignIn/', views.postsignIn, name="postsignIn"),
